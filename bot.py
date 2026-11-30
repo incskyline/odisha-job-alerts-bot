@@ -256,11 +256,11 @@ def telegram(method: str, data: dict, files: dict = None) -> bool:
     return False
 
 
-def post(cat: dict, it: dict) -> bool:
+def post(cat: dict, it: dict, layout: int = 0) -> bool:
     d = details(it["title"], it.get("desc", ""), cat["name"],
                 private=cat.get("private", False))
     caption = build_caption(cat, it, d)
-    image = make_card(d, CHANNEL_USERNAME)
+    image = make_card(d, CHANNEL_USERNAME, layout)
 
     if os.getenv("DRY_RUN") == "1":
         out = Path(__file__).parent / "preview"
@@ -292,6 +292,9 @@ def main() -> int:
     state = load_state()
     seen = set(state)
     total = 0
+    # rotate layouts so two posts in a row never look the same;
+    # start from a different layout every run
+    layout = int(time.time() // 3600) % 4
     for cat in CATEGORIES:
         if total >= MAX_POSTS_PER_RUN:
             break
@@ -301,7 +304,8 @@ def main() -> int:
         for it in items:
             if total >= MAX_POSTS_PER_RUN:
                 break
-            if post(cat, it):
+            if post(cat, it, layout):
+                layout += 1
                 state.append(it["id"])
                 seen.add(it["id"])
                 total += 1

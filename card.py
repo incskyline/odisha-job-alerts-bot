@@ -12,16 +12,17 @@ from PIL import Image, ImageDraw, ImageFont
 
 FONTS = Path(__file__).parent / "fonts"
 W, H = 1280, 720
-TOP, BOTTOM = 150, 560  # middle panel runs between these
 
-# Colour theme per kind of post: (band colour, accent colour)
+# Brand colours (same on every card) ...
+GOLD, IVORY, INK = "#D9B46C", "#F6EFE0", "#1B1B1B"
+# ... plus one deep colour per kind of post, so readers can tell them apart
 THEMES = {
-    "Recruitment": ("#0A2FD8", "#0A2FD8"),
-    "Result": ("#B3171D", "#B3171D"),
-    "Admit Card": ("#0E7A3B", "#0E7A3B"),
-    "Answer Key": ("#6A1B9A", "#6A1B9A"),
-    "Exam Date": ("#D35400", "#D35400"),
-    "Private Job": ("#00796B", "#00796B"),
+    "Recruitment": "#0E3B2E",   # emerald
+    "Private Job": "#1E3A34",   # deep pine
+    "Result": "#5B1A2B",        # burgundy
+    "Admit Card": "#14234B",    # midnight navy
+    "Answer Key": "#3B1F4A",    # plum
+    "Exam Date": "#0F4652",     # deep teal
 }
 
 MONTHS = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
@@ -96,85 +97,205 @@ def details(title: str, desc: str, category: str, private: bool) -> dict:
 
 
 # ------------------------------------------------------------------ drawing
+SERIF = "PlayfairDisplay-Bold.woff"
+SANS, SANS_SEMI, SANS_BLACK = "Inter-500.woff", "Inter-600.woff", "Inter-800.woff"
+
+LABEL = {"Recruitment": "Recruitment", "Private Job": "Job Opening",
+         "Result": "Result", "Admit Card": "Admit Card",
+         "Answer Key": "Answer Key", "Exam Date": "Exam Date"}
+CTA = {"Recruitment": "Apply Online Now", "Private Job": "Apply Now",
+       "Result": "Check Your Result", "Admit Card": "Download Hall Ticket",
+       "Answer Key": "Check Answers", "Exam Date": "Check Schedule"}
+HEADLINE = {"Result": "Result Declared", "Admit Card": "Admit Card Out",
+            "Answer Key": "Answer Key Out", "Exam Date": "Exam Dates Out"}
+
+
 def _font(name: str, size: int):
     return ImageFont.truetype(str(FONTS / name), size)
 
 
-def _fit(draw, text, name, size, max_w, min_size=28):
-    """Largest font size (down to min_size) at which text fits max_w."""
-    while size > min_size:
+def _fit_lines(dr, text, name, size, max_w, max_lines=2, min_size=40):
+    """Biggest size at which text fits in max_lines lines of max_w."""
+    words = text.split()
+    while True:
         f = _font(name, size)
-        if draw.textlength(text, font=f) <= max_w:
-            return f
-        size -= 4
-    return _font(name, min_size)
+        lines, cur = [], ""
+        for w in words:
+            t = f"{cur} {w}".strip()
+            if dr.textlength(t, font=f) <= max_w or not cur:
+                cur = t
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
+        ok = len(lines) <= max_lines and all(dr.textlength(l, font=f) <= max_w for l in lines)
+        if ok or size <= min_size:
+            return f, lines[:max_lines], size
+        size -= 6
 
 
-def _initials(org: str) -> str:
-    clean = re.sub(r"[^A-Za-z0-9 ]", "", org).strip()
-    first = clean.split()[0] if clean else ""
-    if 2 <= len(first) <= 6 and first.isupper():
-        return first  # an acronym like OSSC, SBI, TCIL
-    if 2 <= len(clean) <= 5 and " " not in clean:
-        return clean.upper()
-    letters = "".join(w[0] for w in clean.split() if w)[:3]
-    return letters.upper() or "JOB"
+def _spaced(dr, xy, text, font, fill, spacing=6, anchor="l"):
+    """Letter-spaced small caps line. anchor: l (left) or m (centre)."""
+    width = sum(dr.textlength(c, font=font) for c in text) + spacing * (len(text) - 1)
+    x, y = xy
+    if anchor == "m":
+        x -= width / 2
+    for c in text:
+        dr.text((x, y), c, font=font, fill=fill, anchor="lm")
+        x += dr.textlength(c, font=font) + spacing
+    return width
 
 
-def make_card(d: dict, watermark: str) -> bytes:
-    band, accent = THEMES.get(d["kind"], THEMES["Recruitment"])
-    img = Image.new("RGB", (W, H), "#F2F6FF")
-    dr = ImageDraw.Draw(img)
+def _mark(dr, cx, cy, size, color, bg):
+    """The brand mark: a ring with a 'j' whose dot is the alert."""
+    k = size / 200
+    ring = 66 * k
+    dr.ellipse([cx - ring, cy - ring, cx + ring, cy + ring], outline=color, width=max(2, int(7 * k)))
+    sw = max(3, int(17 * k))
+    x = cx + 10 * k
+    dr.line([x, cy - 16 * k, x, cy + 22 * k], fill=color, width=sw)
+    box = [cx - 30 * k - sw / 2, cy + 2 * k - sw / 2, cx + 10 * k + sw / 2, cy + 42 * k + sw / 2]
+    dr.arc(box, 0, 180, fill=color, width=sw)
+    for px, py in ((x, cy - 16 * k), (cx - 30 * k, cy + 22 * k)):
+        dr.ellipse([px - sw / 2, py - sw / 2, px + sw / 2, py + sw / 2], fill=color)
+    dot = 11 * k
+    dr.ellipse([x - dot, cy - 42 * k - dot, x + dot, cy - 42 * k + dot], fill=color)
 
-    # top band: organization
-    dr.rectangle([0, 0, W, TOP], fill=band)
-    org = d["org"].upper()
-    f = _fit(dr, org, "Anton-Regular.ttf", 104, W - 120)
-    dr.text((W / 2, TOP / 2), org, font=f, fill="white", anchor="mm")
 
-    # bottom band: kind + year
-    dr.rectangle([0, BOTTOM, W, H], fill=band)
-    label = "Job Opening" if d["kind"] == "Private Job" else d["kind"]
-    f = _fit(dr, f"{label} {d['year']}", "Anton-Regular.ttf", 112, W - 120)
-    dr.text((W / 2, (BOTTOM + H) / 2), f"{label} {d['year']}", font=f,
-            fill="white", anchor="mm")
+def _brand_row(dr, x, y, color, bg, anchor="l"):
+    f = _font(SANS_SEMI, 22)
+    text = "ODISHA JOB ALERTS"
+    w = sum(dr.textlength(c, font=f) for c in text) + 5 * (len(text) - 1)
+    total = 52 + 14 + w
+    x0 = x - total / 2 if anchor == "m" else x
+    _mark(dr, x0 + 26, y, 52, color, bg)
+    _spaced(dr, (x0 + 66, y), text, f, color, 5)
 
-    # emblem circle with initials
-    cx, cy, r = 250, (TOP + BOTTOM) / 2, 140
-    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill="white",
-               outline=accent, width=10)
-    ini = _initials(d["org"])
-    f = _fit(dr, ini, "Anton-Regular.ttf", 120, 2 * r - 50, 40)
-    dr.text((cx, cy), ini, font=f, fill=accent, anchor="mm")
 
-    # right side lines
-    is_job = d["kind"] in ("Recruitment", "Private Job")
-    if is_job:
-        line1 = f"{d['posts']} Posts" if d["posts"] else "Various Vacancies"
-        line2 = f"Last Date: {d['last_date']}" if d["last_date"] else "Apply Online Now"
-        line3 = "Don't Miss It !!!"
+def _facts(d):
+    """Up to two short fact lines for the card."""
+    if d["kind"] in ("Recruitment", "Private Job"):
+        a = f"{d['posts']} Posts" if d["posts"] else "Various Posts"
+        b = f"Last Date: {d['last_date']}" if d["last_date"] else CTA[d["kind"]]
     else:
-        line1 = {"Result": "Result Declared", "Admit Card": "Admit Card Out",
-                 "Answer Key": "Answer Key Out", "Exam Date": "Exam Date Out"}[d["kind"]]
-        line2 = {"Result": "Check Your Result", "Admit Card": "Download Now",
-                 "Answer Key": "Check Answers", "Exam Date": "Check Schedule"}[d["kind"]]
-        line3 = "Direct Link Inside"
+        a, b = HEADLINE[d["kind"]], CTA[d["kind"]]
+    return a, b
 
-    x0, maxw = 450, W - 450 - 50
-    rows = [(line1, "#0B1F66", 76), (line2, "#0E7A3B", 60), (line3, "#D3121A", 60)]
-    ys = [TOP + 95, TOP + 205, TOP + 305]
-    for (text, color, size), y in zip(rows, ys):
-        f = _fit(dr, text, "Poppins-Bold.ttf", size, maxw, 30)
-        tw = dr.textlength(text, font=f)
-        x = x0 + (maxw - tw) / 2
-        dr.text((x, y), text, font=f, fill=color, anchor="lm")
-        if text is line1:  # underline the main line
-            dr.line([x, y + size * 0.62, x + tw, y + size * 0.62], fill=color, width=4)
 
-    if watermark:
-        f = _font("Poppins-Medium.ttf", 26)
-        dr.text((W - 24, BOTTOM - 14), watermark, font=f, fill="#8A94B0", anchor="rd")
+def _pill(dr, x, y, text, font, fg, border, fill=None):
+    w = dr.textlength(text, font=font)
+    dr.rounded_rectangle([x, y - 30, x + w + 48, y + 30], radius=30, outline=border,
+                         width=3, fill=fill)
+    dr.text((x + 24, y), text, font=font, fill=fg, anchor="lm")
+    return w + 48
 
+
+# Layout 1: deep colour, centred, gold rule, pills
+def _layout_classic(img, dr, d, deep, handle):
+    _brand_row(dr, W / 2, 70, GOLD, deep, "m")
+    f, lines, size = _fit_lines(dr, d["org"].upper() if len(d["org"]) <= 12 else d["org"],
+                                SERIF, 150, W - 200)
+    y = 250 if len(lines) == 1 else 205
+    for l in lines:
+        dr.text((W / 2, y), l, font=f, fill=IVORY, anchor="mm")
+        y += size * 1.05
+    dr.line([W / 2 - 90, y - size * 0.35, W / 2 + 90, y - size * 0.35], fill=GOLD, width=4)
+    _spaced(dr, (W / 2, y + 30), f"{LABEL[d['kind']]} {d['year']}".upper(),
+            _font(SANS_BLACK, 44), GOLD, 8, "m")
+    a, b = _facts(d)
+    pf = _font(SANS_SEMI, 32)
+    wa, wb = dr.textlength(a, font=pf) + 48, dr.textlength(b, font=pf) + 48
+    x = (W - wa - wb - 24) / 2
+    _pill(dr, x, 600, a, pf, deep, GOLD, GOLD)
+    _pill(dr, x + wa + 24, 600, b, pf, IVORY, GOLD)
+    dr.text((W - 30, H - 24), handle, font=_font(SANS, 22), fill=GOLD, anchor="rs")
+
+
+# Layout 2: split — deep panel with a big number, ivory panel with details
+def _layout_split(img, dr, d, deep, handle):
+    img.paste(IVORY, [0, 0, W, H])
+    dr.rectangle([0, 0, 500, H], fill=deep)
+    big = d["posts"] if d["kind"] in ("Recruitment", "Private Job") and d["posts"] else d["year"]
+    f, _, _ = _fit_lines(dr, big, SERIF, 190, 400, 1, 60)
+    dr.text((250, 320), big, font=f, fill=GOLD, anchor="mm")
+    under = "POSTS" if big == d["posts"] else LABEL[d["kind"]].upper()
+    _spaced(dr, (250, 450), under, _font(SANS_BLACK, 34), IVORY, 8, "m")
+    _mark(dr, 250, 610, 90, GOLD, deep)
+    x = 570
+    f = _font(SANS_BLACK, 26)
+    tag = f"{LABEL[d['kind']]} {d['year']}".upper()
+    tw = sum(dr.textlength(c, font=f) for c in tag) + 5 * (len(tag) - 1)
+    dr.rounded_rectangle([x, 110, x + tw + 40, 160], radius=25, fill=deep)
+    _spaced(dr, (x + 20, 135), tag, f, GOLD, 5)
+    f, lines, size = _fit_lines(dr, d["org"], SERIF, 120, W - x - 60, 2, 48)
+    y = 250 if len(lines) == 1 else 230
+    for l in lines:
+        dr.text((x, y), l, font=f, fill=deep, anchor="lm")
+        y += size * 1.08
+    a, b = _facts(d)
+    y = max(y + 30, 430)
+    dr.line([x, y - 30, x + 120, y - 30], fill=GOLD, width=5)
+    dr.text((x, y + 10), a, font=_font(SANS_BLACK, 46), fill=INK, anchor="lm")
+    fb = _font(SANS_SEMI, 36)
+    dr.text((x, y + 80), b, font=fb, fill="#7A5A1E", anchor="lm")
+    ax = x + dr.textlength(b, font=fb) + 22  # small drawn arrow
+    dr.line([ax, y + 82, ax + 30, y + 82], fill="#7A5A1E", width=4)
+    dr.polygon([(ax + 30, y + 72), (ax + 44, y + 82), (ax + 30, y + 92)], fill="#7A5A1E")
+    dr.text((W - 30, H - 24), handle, font=_font(SANS, 22), fill="#6B6255", anchor="rs")
+
+
+# Layout 3: notice — ivory paper, gold double frame, colour strip at the bottom
+def _layout_notice(img, dr, d, deep, handle):
+    img.paste(IVORY, [0, 0, W, H])
+    dr.rectangle([28, 28, W - 28, H - 120], outline=GOLD, width=4)
+    dr.rectangle([42, 42, W - 42, H - 134], outline=GOLD, width=1)
+    _mark(dr, W / 2, 120, 110, deep, IVORY)
+    _spaced(dr, (W / 2, 210), f"NOTICE  ·  {LABEL[d['kind']]} {d['year']}".upper(),
+            _font(SANS_BLACK, 28), "#7A5A1E", 7, "m")
+    f, lines, size = _fit_lines(dr, d["org"], SERIF, 130, W - 220, 2, 48)
+    y = 320 if len(lines) == 1 else 290
+    for l in lines:
+        dr.text((W / 2, y), l, font=f, fill=deep, anchor="mm")
+        y += size * 1.05
+    a, b = _facts(d)
+    dr.text((W / 2, max(y + 10, 470)), f"{a}   ·   {b}", font=_font(SANS_SEMI, 38),
+            fill=INK, anchor="mm")
+    dr.rectangle([0, H - 92, W, H], fill=deep)
+    _spaced(dr, (60, H - 46), "ODISHA JOB ALERTS", _font(SANS_SEMI, 24), GOLD, 5)
+    dr.text((W - 60, H - 46), handle, font=_font(SANS, 24), fill=IVORY, anchor="rm")
+
+
+# Layout 4: bold — huge faint year behind, left-aligned big type
+def _layout_bold(img, dr, d, deep, handle):
+    ghost = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(ghost)
+    gd.text((W + 40, H + 70), d["year"], font=_font(SERIF, 520), fill=(217, 180, 108, 34), anchor="rs")
+    img.paste(ghost, (0, 0), ghost)
+    _brand_row(dr, 80, 80, GOLD, deep)
+    _spaced(dr, (80, 200), LABEL[d["kind"]].upper(), _font(SANS_BLACK, 34), GOLD, 10)
+    f, lines, size = _fit_lines(dr, d["org"], SERIF, 150, W - 260, 1, 96)
+    if dr.textlength(lines[0], font=f) > W - 260:  # too long for one line
+        f, lines, size = _fit_lines(dr, d["org"], SERIF, 112, W - 260, 2, 52)
+    y = 310 if len(lines) == 1 else 275
+    for l in lines:
+        dr.text((80, y), l, font=f, fill=IVORY, anchor="lm")
+        y += size * 1.05
+    a, b = _facts(d)
+    y = min(max(y + 10, 450), H - 160)
+    dr.rectangle([80, y - 4, 88, y + 92], fill=GOLD)
+    dr.text((112, y + 18), a, font=_font(SANS_BLACK, 44), fill=IVORY, anchor="lm")
+    dr.text((112, y + 72), b, font=_font(SANS_SEMI, 32), fill=GOLD, anchor="lm")
+    dr.text((W - 40, H - 30), handle, font=_font(SANS, 22), fill=GOLD, anchor="rs")
+
+
+LAYOUTS = [_layout_classic, _layout_split, _layout_notice, _layout_bold]
+
+
+def make_card(d: dict, watermark: str, layout: int = 0) -> bytes:
+    deep = THEMES.get(d["kind"], THEMES["Recruitment"])
+    img = Image.new("RGB", (W, H), deep)
+    dr = ImageDraw.Draw(img)
+    LAYOUTS[layout % len(LAYOUTS)](img, dr, d, deep, watermark)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return buf.getvalue()
