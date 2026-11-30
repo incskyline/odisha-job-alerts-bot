@@ -9,7 +9,7 @@ Each category posts as its own message with its own hashtag.
   exclude : headlines containing any of these words are skipped
 """
 
-CHANNEL_FOOTER = "📢 Join for daily job alerts: @YourChannelName"
+CHANNEL_FOOTER = "📢 Join for daily job alerts: @odishajobalertsfree"
 
 MAX_AGE_HOURS = 30      # ignore anything older than this
 MAX_PER_CATEGORY = 10   # max alerts per category per run
