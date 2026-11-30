@@ -27,7 +27,9 @@ from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 import feedparser
 import requests
 
-from config import CATEGORIES, CHANNEL_FOOTER, MAX_AGE_HOURS, MAX_PER_CATEGORY
+from card import details, make_card
+from config import (CATEGORIES, CHANNEL_FOOTER, CHANNEL_USERNAME, MAX_AGE_HOURS,
+                    MAX_PER_CATEGORY, MAX_POSTS_PER_RUN)
 
 STATE_FILE = Path(__file__).parent / "posted.json"
 STATE_LIMIT = 1500  # how many posted headlines to remember
@@ -87,11 +89,16 @@ def save_state(ids: list) -> None:
     STATE_FILE.write_text(json.dumps(ids[-STATE_LIMIT:], indent=0))
 
 
+def has_word(text: str, words: list) -> bool:
+    return any(re.search(r"(?<![a-z])" + re.escape(w.strip()) + r"(?![a-z])", text)
+               for w in words)
+
+
 def matches(text: str, include: list, exclude: list) -> bool:
     t = text.lower()
     if include and not any(k in t for k in include):
         return False
-    return not any(k in t for k in exclude)
+    return not has_word(t, exclude)
 
 
 # ---------------------------------------------------------------- sources
@@ -118,9 +125,10 @@ def fetch_rss(url: str) -> list:
         title = html.unescape(e.get("title", "")).strip()
         if source and title.endswith(f" - {source}"):
             title = title[: -len(source) - 3].strip()
+        desc = html.unescape(re.sub("<[^>]+>", " ", e.get("summary", "")))
         out.append(
-            {"title": title, "link": link,
-             "source": source, "published": published}
+            {"title": title, "link": link, "source": source,
+             "published": published, "desc": re.sub(r"\s+", " ", desc).strip()}
         )
     return out
 
@@ -180,6 +188,10 @@ def collect(cat: dict, seen: set, recent: list) -> list:
         include = [] if it.get("trusted") else cat.get("include", [])
         if not matches(it["title"], include, cat.get("exclude", [])):
             continue
+        must = cat.get("must", [])
+        full = f"{it['title']} {it.get('desc', '')}".lower()
+        if must and not it.get("trusted") and not any(m in full for m in must):
+            continue  # not about Odisha / the exams this category covers
         norm = normalize(it["title"])
         if norm in seen or norm in batch_ids:
             continue
@@ -194,36 +206,45 @@ def collect(cat: dict, seen: set, recent: list) -> list:
 
 
 # ---------------------------------------------------------------- telegram
-def build_messages(cat: dict, items: list) -> list:
-    date = datetime.now(IST).strftime("%d %b %Y")
-    header = f"{cat['emoji']} <b>{html.escape(cat['name'])}</b> | {date}\n"
-    lines = []
-    for i, it in enumerate(items, 1):
-        t = html.escape(it["title"])
-        src = f" <i>({html.escape(it['source'])})</i>" if it["source"] else ""
-        lines.append(f"{i}. <a href=\"{html.escape(it['link'])}\">{t}</a>{src}")
-    footer = f"\n{cat['hashtag']}\n{CHANNEL_FOOTER}"
-
-    messages, current = [], header
-    for line in lines:
-        if len(current) + len(line) + len(footer) + 2 > TG_LIMIT:
-            messages.append(current)
-            current = header
-        current += "\n" + line + "\n"
-    messages.append(current + footer)
-    return messages
+CTA = {"Recruitment": "Full Details & Apply", "Private Job": "Full Details & Apply",
+       "Result": "Check Result", "Admit Card": "Download Admit Card",
+       "Answer Key": "Check Answer Key", "Exam Date": "Check Exam Schedule"}
+EMOJI = {"Recruitment": "🔔", "Private Job": "💼", "Result": "🏆",
+         "Admit Card": "🎫", "Answer Key": "🔑", "Exam Date": "🗓️"}
 
 
-def send(text: str) -> bool:
-    if os.getenv("DRY_RUN") == "1":
-        print("-" * 60 + "\n" + text)
-        return True
-    token, chat = os.environ["BOT_TOKEN"], os.environ["CHANNEL_ID"]
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {"chat_id": chat, "text": text, "parse_mode": "HTML",
-               "disable_web_page_preview": True}
-    for attempt in range(3):
-        r = requests.post(url, json=payload, timeout=30)
+def tag(text: str) -> str:
+    words = re.sub(r"[^A-Za-z0-9 ]", "", text).split()
+    return "#" + "".join(w if w.isupper() else w.capitalize() for w in words)[:30]
+
+
+def build_caption(cat: dict, it: dict, d: dict) -> str:
+    e = html.escape
+    lines = [f"{EMOJI[d['kind']]} <b>{e(it['title'])}</b>", ""]
+    lines.append(f"🏢 <b>Organization:</b> {e(d['org'])}")
+    if d["posts"]:
+        lines.append(f"📊 <b>Posts:</b> {e(d['posts'])}")
+    if d["last_date"]:
+        lines.append(f"📅 <b>Last Date:</b> {e(d['last_date'])}")
+    lines.append(f"📁 <b>Category:</b> {e(cat['name'])}")
+    if it.get("source"):
+        lines.append(f"📰 <b>Source:</b> {e(it['source'])}")
+    lines += ["", f"🔗 <a href=\"{e(it['link'])}\">{CTA[d['kind']]}</a>", ""]
+    lines.append(f"{cat['hashtag']} {tag(d['org'])}")
+    lines.append(CHANNEL_FOOTER)
+    caption = "\n".join(lines)
+    if len(caption) > 1024:  # Telegram's limit for photo captions
+        extra = len(caption) - 1020
+        short = it["title"][: max(40, len(it["title"]) - extra)] + "…"
+        caption = caption.replace(e(it["title"]), e(short), 1)
+    return caption
+
+
+def telegram(method: str, data: dict, files: dict = None) -> bool:
+    token = os.environ["BOT_TOKEN"]
+    url = f"https://api.telegram.org/bot{token}/{method}"
+    for _ in range(3):
+        r = requests.post(url, data=data, files=files, timeout=60)
         if r.ok:
             return True
         if r.status_code == 429:  # rate limited
@@ -233,6 +254,31 @@ def send(text: str) -> bool:
         print(f"  ! telegram error {r.status_code}: {r.text[:200]}")
         return False
     return False
+
+
+def post(cat: dict, it: dict) -> bool:
+    d = details(it["title"], it.get("desc", ""), cat["name"],
+                private=cat.get("private", False))
+    caption = build_caption(cat, it, d)
+    image = make_card(d, CHANNEL_USERNAME)
+
+    if os.getenv("DRY_RUN") == "1":
+        out = Path(__file__).parent / "preview"
+        out.mkdir(exist_ok=True)
+        name = re.sub(r"[^a-z0-9]+", "-", it["title"].lower())[:50]
+        (out / f"{name}.png").write_bytes(image)
+        print("-" * 60 + "\n" + caption)
+        return True
+
+    chat = os.environ["CHANNEL_ID"]
+    ok = telegram("sendPhoto",
+                  {"chat_id": chat, "caption": caption, "parse_mode": "HTML"},
+                  {"photo": ("card.png", image, "image/png")})
+    if not ok:  # fall back to a text post so the alert isn't lost
+        ok = telegram("sendMessage", {"chat_id": chat, "text": caption,
+                                      "parse_mode": "HTML",
+                                      "disable_web_page_preview": "true"})
+    return ok
 
 
 # ---------------------------------------------------------------- main
@@ -247,17 +293,19 @@ def main() -> int:
     seen = set(state)
     total = 0
     for cat in CATEGORIES:
+        if total >= MAX_POSTS_PER_RUN:
+            break
         print(f"[{cat['name']}]")
         items = collect(cat, seen, state[-800:])
         print(f"  {len(items)} new")
-        if not items:
-            continue
-        if all(send(m) for m in build_messages(cat, items)):
-            for it in items:
+        for it in items:
+            if total >= MAX_POSTS_PER_RUN:
+                break
+            if post(cat, it):
                 state.append(it["id"])
                 seen.add(it["id"])
-            total += len(items)
-        time.sleep(3)
+                total += 1
+                time.sleep(4)  # keeps the channel within Telegram's limits
 
     if os.getenv("DRY_RUN") != "1":
         save_state(state)

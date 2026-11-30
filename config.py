@@ -2,17 +2,21 @@
 Edit this file to change categories, search terms and the footer.
 Each category posts as its own message with its own hashtag.
 
-  queries : Google News searches (free, no key needed)
+  queries : Bing News searches (free, no key needed)
   feeds   : any extra RSS feed URLs you trust
   adzuna  : (what, where) searches on Adzuna, used only if API keys are set
   include : a headline must contain at least one of these words
   exclude : headlines containing any of these words are skipped
+  must    : headline or summary must mention one of these (keeps the
+            channel focused on Odisha + the exams your readers write)
 """
 
+CHANNEL_USERNAME = "@odishajobalertsfree"   # printed on every image
 CHANNEL_FOOTER = "📢 Join for daily job alerts: @odishajobalertsfree"
 
 MAX_AGE_HOURS = 30      # ignore anything older than this
-MAX_PER_CATEGORY = 10   # max alerts per category per run
+MAX_PER_CATEGORY = 3    # max posts per category per run
+MAX_POSTS_PER_RUN = 12  # max posts per run (3 runs a day = up to 36 posts)
 
 JOB_WORDS = [
     "recruitment", "vacancy", "vacancies", "notification", "apply",
@@ -23,7 +27,32 @@ RESULT_WORDS = [
     "result", "admit card", "answer key", "hall ticket", "merit list",
     "cut off", "cutoff", "exam date", "exam schedule", "scorecard",
 ]
-NOISE = ["layoff", "laid off", "protest", "scam", "arrested", "fake"]
+NOISE = ["layoff", "laid off", "protest", "scam", "arrested", "fake",
+         "lottery", "bhagyathara", "satta", "matka", "dream11", "teer"]
+
+# Exams of other states: skipped so the channel stays useful for Odisha
+OTHER_STATES = [
+    "rajasthan", "rssb", "rpsc", "rsmssb", "kerala", "kpsc", "bihar", "bpsc",
+    "bssc", "uttar pradesh", "up police", "upsssc", "uppsc", "upessc", "up prt",
+    "telangana", "tg ssc", "tspsc", "ts ", "andhra", "appsc", "ap ssc",
+    "karnataka", "tamil nadu", "tnpsc", "maharashtra", "mpsc", "gujarat",
+    "gpsc", "gsssb", "punjab", "ppsc", "haryana", "hssc", "hpsc",
+    "west bengal", "wbpsc", "wbssc", "jharkhand", "jssc", "jpsc",
+    "chhattisgarh", "cgpsc", "madhya pradesh", "mppsc", "mpesb",
+    "dsssb", "du sol", "himachal", "hpsc", "uttarakhand", "ukssc", "assam police",
+]
+
+ODISHA = ["odisha", "odia", "ossc", "opsc", "osssc", "otet", "osstet",
+          "bhubaneswar", "cuttack", "rourkela", "berhampur", "sambalpur",
+          "balasore", "puri", "ohpc", "opgc", "omc ", "ocac", "aiims bhubaneswar",
+          "odisha police", "chse", "bse odisha", "utkal", "ravenshaw"]
+CENTRAL = ["ssc", "upsc", "rrb", "railway", "indian army", "agniveer", "navy",
+           "air force", "drdo", "isro", "bel ", "bhel", "ntpc", "ongc", "iocl",
+           "gail", "sail", "coal india", "nhpc", "aiims", "esic", "epfo",
+           "cisf", "crpf", "bsf", "itbp", "ssb", "assam rifles", "india post",
+           "fci", "kvs", "nvs", "ctet", "nta", "psu", "central government"]
+BANKS = ["ibps", "sbi", "rbi", "nabard", "sebi", "lic ", "bank of", "bank recruitment",
+         "union bank", "canara", "indian bank", "uco bank", "odisha gramya"]
 
 CATEGORIES = [
     {
@@ -38,6 +67,7 @@ CATEGORIES = [
         ],
         "include": JOB_WORDS,
         "exclude": RESULT_WORDS + NOISE,
+        "must": ODISHA,
     },
     {
         "name": "Central Govt Jobs",
@@ -49,7 +79,8 @@ CATEGORIES = [
             "PSU recruitment apply online", "central government jobs notification",
         ],
         "include": JOB_WORDS,
-        "exclude": RESULT_WORDS + NOISE,
+        "exclude": RESULT_WORDS + NOISE + OTHER_STATES,
+        "must": CENTRAL,
     },
     {
         "name": "Bank Jobs",
@@ -60,7 +91,8 @@ CATEGORIES = [
             "RBI recruitment", "bank recruitment apply online",
         ],
         "include": JOB_WORDS,
-        "exclude": RESULT_WORDS + NOISE,
+        "exclude": RESULT_WORDS + NOISE + OTHER_STATES,
+        "must": BANKS,
     },
     {
         "name": "Private Jobs",
@@ -75,7 +107,9 @@ CATEGORIES = [
             ("", "Bhubaneswar"),
         ],
         "include": JOB_WORDS + ["drive", "fresher"],
-        "exclude": NOISE,
+        "exclude": RESULT_WORDS + NOISE,
+        "must": ODISHA + ["fresher", "off campus", "walk-in", "walk in", "pan india"],
+        "private": True,
     },
     {
         "name": "Results & Admit Cards",
@@ -88,6 +122,7 @@ CATEGORIES = [
             "Odisha exam answer key",
         ],
         "include": RESULT_WORDS,
-        "exclude": NOISE,
+        "exclude": NOISE + OTHER_STATES,
+        "must": ODISHA + CENTRAL + BANKS,
     },
 ]
