@@ -1,7 +1,7 @@
 """
 Job Alert Bot for Telegram channels.
 
-Fetches fresh job alerts from public RSS feeds (Google News search feeds +
+Fetches fresh job alerts from public RSS feeds (Bing News search feeds +
 optional Adzuna API for private jobs), removes duplicates, and posts them to
 a Telegram channel grouped by category.
 
@@ -22,7 +22,7 @@ import time
 from difflib import SequenceMatcher
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 
 import feedparser
 import requests
@@ -37,12 +37,29 @@ TG_LIMIT = 4000  # Telegram max is 4096 chars per message
 
 
 # ---------------------------------------------------------------- helpers
-def gnews_url(query: str) -> str:
+def news_url(query: str) -> str:
+    """Bing News RSS search. Its links carry the real article URL,
+    unlike Google News links, which open a Google redirect page."""
     return (
-        "https://news.google.com/rss/search?q="
-        + quote_plus(f"{query} when:2d")
-        + "&hl=en-IN&gl=IN&ceid=IN:en"
+        "https://www.bing.com/news/search?q="
+        + quote_plus(query)
+        + "&format=rss&cc=IN&setlang=en-IN"
     )
+
+
+def clean_link(link: str) -> str:
+    """Turn a Bing click-tracking link into the direct article link."""
+    parsed = urlparse(link)
+    if "bing.com" in parsed.netloc:
+        real = parse_qs(parsed.query).get("url")
+        if real:
+            return unquote(real[0])
+    return link
+
+
+def site_name(link: str) -> str:
+    host = urlparse(link).netloc.lower()
+    return host[4:] if host.startswith("www.") else host
 
 
 def normalize(title: str) -> str:
@@ -91,14 +108,18 @@ def fetch_rss(url: str) -> list:
         published = None
         if getattr(e, "published_parsed", None):
             published = datetime(*e.published_parsed[:6], tzinfo=timezone.utc)
-        source = ""
-        if hasattr(e, "source") and getattr(e.source, "title", None):
+        link = clean_link(e.get("link", ""))
+        if not link.startswith("http") or "news.google.com" in link:
+            continue  # only post direct links that open the real page
+        source = e.get("news_source") or ""
+        if not source and hasattr(e, "source") and getattr(e.source, "title", None):
             source = e.source.title
-        title = e.get("title", "").strip()
+        source = source or site_name(link)
+        title = html.unescape(e.get("title", "")).strip()
         if source and title.endswith(f" - {source}"):
             title = title[: -len(source) - 3].strip()
         out.append(
-            {"title": title, "link": e.get("link", ""),
+            {"title": title, "link": link,
              "source": source, "published": published}
         )
     return out
@@ -141,8 +162,8 @@ def fetch_adzuna(what: str, where: str) -> list:
 def collect(cat: dict, seen: set, recent: list) -> list:
     items = []
     for q in cat.get("queries", []):
-        items += fetch_rss(gnews_url(q))
-        time.sleep(1)  # be polite
+        items += fetch_rss(news_url(q))
+        time.sleep(2)  # be polite, avoids "429 Too Many Requests"
     for url in cat.get("feeds", []):
         items += fetch_rss(url)
     for what, where in cat.get("adzuna", []):
