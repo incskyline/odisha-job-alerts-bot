@@ -39,7 +39,8 @@ POSTS_RX = re.compile(
 SPLIT_RX = re.compile(
     r"\b(recruitment|result|results|admit|answer|notification|vacancy|"
     r"vacancies|exam|hall|bharti|hiring|apply|jobs?|walk|merit|cut\s?off|"
-    r"time\s?table|schedule|reserve|declared|out|released|20\d\d)\b|[:|–—,(]",
+    r"time\s?table|schedule|reserve|declared|out|released|to|soon|over|"
+    r"invites?|announces?|begins?|starts?|20\d\d)\b|\b\d|[:|–—(]|,(?!\d)",
     re.I,
 )
 
@@ -60,13 +61,21 @@ def kind_of(text: str, private: bool = False) -> str:
     return "Private Job" if private else "Recruitment"
 
 
+NOT_ORGS = {"OUT", "PDF", "NEW", "LIVE", "NOW", "THE", "FOR", "AND", "TO",
+            "OF", "IN", "AT", "ON", "DATE", "LINK", "CBT"}
+
+
 def org_of(title: str, fallback: str) -> str:
     m = SPLIT_RX.search(title)
     org = title[: m.start()] if m else title
     org = re.sub(r"\s+", " ", org).strip(" -–—:|,")
     words = org.split()
-    if not words or len(org) < 2:
-        return fallback
+    if len(words) > 4 or len(org) < 2:
+        # a sentence-style headline: use the first acronym (OSSC, SBI...)
+        acr = [w for w in re.findall(r"\b[A-Z][A-Z&]{1,6}\b", title) if w not in NOT_ORGS]
+        if acr:
+            return acr[0]
+        return "Odisha Govt" if "odisha" in title.lower() else fallback
     if len(org) > 28:
         org = " ".join(words[:3])
     return org
