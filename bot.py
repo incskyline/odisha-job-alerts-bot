@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 import feedparser
 import requests
 
-from card import details, make_card, make_digest_card, parse_date
+from card import QUAL_LABEL, details, make_card, make_digest_card, parse_date
 from config import (CATEGORIES, CHANNEL_FOOTER, CHANNEL_USERNAME, MAX_AGE_HOURS,
                     MAX_PER_CATEGORY, MAX_POSTS_PER_RUN)
 
@@ -228,11 +228,13 @@ def build_caption(cat: dict, it: dict, d: dict) -> str:
         lines.append(f"📊 <b>Posts:</b> {e(d['posts'])}")
     if d["last_date"]:
         lines.append(f"📅 <b>Last Date:</b> {e(d['last_date'])}")
+    if d.get("quals"):
+        lines.append("🎓 <b>Qualification:</b> " + ", ".join(QUAL_LABEL[q] for q in d["quals"]))
     lines.append(f"📁 <b>Category:</b> {e(cat['name'])}")
     if it.get("source"):
         lines.append(f"📰 <b>Source:</b> {e(it['source'])}")
     lines += ["", f"🔗 <a href=\"{e(it['link'])}\">{CTA[d['kind']]}</a>", ""]
-    lines.append(f"{cat['hashtag']} {tag(d['org'])}")
+    lines.append(" ".join([cat["hashtag"], *d.get("quals", []), tag(d["org"])]))
     lines.append(CHANNEL_FOOTER)
     caption = "\n".join(lines)
     if len(caption) > 1024:  # Telegram's limit for photo captions
@@ -312,6 +314,7 @@ def job_record(cat: dict, it: dict, d: dict) -> dict:
         "title": it["title"], "link": it["link"], "source": it.get("source", ""),
         "category": cat["name"], "org": d["org"], "kind": d["kind"],
         "posts": d["posts"], "last_date": last.isoformat() if last else None,
+        "quals": d.get("quals", []),
         "posted_at": datetime.now(IST).isoformat(timespec="minutes"),
     }
 
