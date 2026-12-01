@@ -256,9 +256,17 @@ def telegram(method: str, data: dict, files: dict = None) -> bool:
     return False
 
 
-def post(cat: dict, it: dict, layout: int = 0) -> bool:
-    d = details(it["title"], it.get("desc", ""), cat["name"],
-                private=cat.get("private", False))
+def job_key(d: dict) -> str:
+    """Same job from different websites -> same key.
+    Built from organisation + type + number of posts + year. When the
+    number of posts is unknown, the key also carries the week, so a
+    later, different notice from the same organisation can still post."""
+    org = re.sub(r"[^a-z0-9]", "", d["org"].lower())
+    extra = d["posts"].replace(",", "") if d["posts"] else datetime.now(IST).strftime("w%V")
+    return f"key:{org}|{d['kind']}|{extra}|{d['year']}"
+
+
+def post(cat: dict, it: dict, d: dict, layout: int = 0) -> bool:
     caption = build_caption(cat, it, d)
     image = make_card(d, CHANNEL_USERNAME, layout)
 
@@ -304,10 +312,18 @@ def main() -> int:
         for it in items:
             if total >= MAX_POSTS_PER_RUN:
                 break
-            if post(cat, it, layout):
-                layout += 1
+            d = details(it["title"], it.get("desc", ""), cat["name"],
+                        private=cat.get("private", False))
+            key = job_key(d)
+            if key in seen:  # same job already posted from another website
+                print(f"  skip duplicate: {it['title'][:70]}")
                 state.append(it["id"])
                 seen.add(it["id"])
+                continue
+            if post(cat, it, d, layout):
+                layout += 1
+                state += [it["id"], key]
+                seen.update([it["id"], key])
                 total += 1
                 time.sleep(4)  # keeps the channel within Telegram's limits
 
