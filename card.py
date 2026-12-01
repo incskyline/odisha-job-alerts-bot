@@ -288,7 +288,67 @@ def _layout_bold(img, dr, d, deep, handle):
     dr.text((W - 40, H - 30), handle, font=_font(SANS, 22), fill=GOLD, anchor="rs")
 
 
-LAYOUTS = [_layout_classic, _layout_split, _layout_notice, _layout_bold]
+# Approved layout: coloured top band (organisation), ivory centre with
+# emblem + three lines, coloured bottom band (type of post + year)
+PAPER, BROWN, RED = "#FBF7EE", "#7A5A1E", "#A3243B"
+LINE3 = {"Result": "Direct Link Inside", "Admit Card": "Exam Soon · Don't Miss It!",
+         "Answer Key": "Direct Link Inside", "Exam Date": "Mark Your Calendar"}
+
+
+def _initials(org: str) -> str:
+    clean = re.sub(r"[^A-Za-z0-9 ]", "", org).strip()
+    first = clean.split()[0] if clean else ""
+    if 2 <= len(first) <= 6 and first.isupper():
+        return first  # an acronym like OSSC, SBI, TCIL
+    words = clean.split()
+    if len(words) == 1 and len(first) <= 8:
+        return first  # a single word like Odisha
+    return "".join(w[0] for w in words)[:3].upper() or "JOB"
+
+
+def _layout_band(img, dr, d, deep, handle):
+    top, bot = 150, 566
+    img.paste(PAPER, [0, 0, W, H])
+    # top band: organisation
+    dr.rectangle([0, 0, W, top], fill=deep)
+    _mark(dr, 70, top / 2, 70, GOLD, deep)
+    f, lines, _ = _fit_lines(dr, d["org"], SERIF, 104, W - 300, 1, 50)
+    dr.text((W / 2, top / 2 - 4), lines[0], font=f, fill=IVORY, anchor="mm")
+    dr.rectangle([0, top, W, top + 6], fill=GOLD)
+    # bottom band: type of post + year
+    dr.rectangle([0, bot - 6, W, bot], fill=GOLD)
+    dr.rectangle([0, bot, W, H], fill=deep)
+    label = f"{LABEL[d['kind']]} {d['year']}"
+    f, lines, _ = _fit_lines(dr, label, SERIF, 104, W - 160, 1, 50)
+    dr.text((W / 2, (bot + H) / 2 - 6), lines[0], font=f, fill=GOLD, anchor="mm")
+    # emblem
+    cx, cy, r = 270, (top + bot) / 2 + 3, 138
+    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill="#FFFFFF", outline=GOLD, width=10)
+    dr.ellipse([cx - r + 18, cy - r + 18, cx + r - 18, cy + r - 18], outline=deep, width=3)
+    ini = _initials(d["org"])
+    f, _, _ = _fit_lines(dr, ini, SERIF, 110, 2 * r - 80, 1, 40)
+    dr.text((cx, cy - 4), ini, font=f, fill=deep, anchor="mm")
+    # three lines
+    if d["kind"] in ("Recruitment", "Private Job"):
+        l1 = f"{d['posts']} Posts" if d["posts"] else "Various Posts"
+        l3 = f"Last Date: {d['last_date']}" if d["last_date"] else "Don't Miss It !!!"
+    else:
+        l1, l3 = HEADLINE[d["kind"]], LINE3[d["kind"]]
+    l2 = CTA[d["kind"]]
+    x0, x1 = 470, W - 40
+    mid, y = (x0 + x1) / 2, top + 105
+    f1 = _fit_lines(dr, l1, SANS_BLACK, 84, x1 - x0, 1, 40)[0]
+    dr.text((mid, y), l1, font=f1, fill=deep, anchor="mm")
+    tw = dr.textlength(l1, font=f1)
+    dr.rectangle([mid - tw / 2, y + 50, mid + tw / 2, y + 56], fill=GOLD)
+    f2 = _fit_lines(dr, l2, SANS_BLACK, 54, x1 - x0, 1, 30)[0]
+    dr.text((mid, y + 135), l2, font=f2, fill=BROWN, anchor="mm")
+    f3 = _fit_lines(dr, l3, SANS_BLACK, 46, x1 - x0, 1, 28)[0]
+    dr.text((mid, y + 220), l3, font=f3, fill=RED, anchor="mm")
+    dr.text((W - 28, bot - 22), handle, font=_font(SANS, 22), fill="#8A7A5C", anchor="rs")
+
+
+LAYOUTS = [_layout_band]
 
 
 def make_card(d: dict, watermark: str, layout: int = 0) -> bytes:
