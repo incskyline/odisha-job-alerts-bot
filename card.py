@@ -82,6 +82,50 @@ def org_of(title: str, fallback: str) -> str:
     return org
 
 
+# ------------------------------------------------------------------ qualifications
+# (tag, label, words that mean it). Word matches are whole-word.
+QUALS = [
+    ("#10thPass", "10th Pass", [r"10th", r"class\s*10", r"matric(?:ulation)?", r"sslc",
+                                r"hsc\s*pass", r"high school"]),
+    ("#12thPass", "12th Pass", [r"12th", r"class\s*12", r"intermediate", r"\+2", r"plus\s*two",
+                                r"higher secondary", r"chse"]),
+    ("#ITI", "ITI", [r"iti"]),
+    ("#Diploma", "Diploma", [r"diploma", r"polytechnic"]),
+    ("#Graduate", "Graduate", [r"graduates?", r"graduation", r"any degree", r"bachelor'?s?",
+                               r"b\.?\s?a", r"b\.?\s?sc(?!\s*nursing)", r"b\.?\s?com"]),
+    ("#BTech", "B.Tech / B.E.", [r"b\.?\s?tech", r"b\.e\.?", r"engineering graduates?"]),
+    ("#PostGraduate", "Post Graduate", [r"post\s*graduat\w*", r"masters?", r"m\.?\s?sc", r"m\.?\s?com",
+                                        r"mba", r"m\.?\s?tech", r"pg degree"]),
+    ("#Nursing", "Nursing", [r"nursing", r"gnm", r"anm", r"staff nurse"]),
+    ("#Medical", "MBBS / Medical", [r"mbbs", r"medical officer", r"bds"]),
+]
+# Well-known exams whose minimum qualification is fixed
+EXAM_QUALS = [
+    (r"ssc\s*cgl|ossc\s*cgl|ossc\s*cre|upsc\s*cse|civil services|ibps\s*(?:po|clerk|so)|"
+     r"sbi\s*(?:po|clerk|so)|rbi\s*(?:grade\s*b|grade\s*a|assistant)|ibps\s*rrb|lic\s*(?:aao|ado)|"
+     r"ctet|osstet|otet", ["#Graduate"]),
+    (r"ssc\s*chsl|ossc\s*chsl|rrb\s*ntpc\s*(?:ug|undergraduate)", ["#12thPass"]),
+    (r"ssc\s*mts|ssc\s*gd|rrb\s*group\s*d|rrb\s*level\s*1", ["#10thPass"]),
+    (r"agniveer", ["#10thPass", "#12thPass"]),
+    (r"rrb\s*alp|assistant loco pilot", ["#ITI", "#Diploma"]),
+    (r"junior engineer|\bje\b|ssc\s*je", ["#Diploma", "#BTech"]),
+]
+QUAL_LABEL = {t: l for t, l, _ in QUALS}
+
+
+def quals_of(text: str) -> list:
+    t = text.lower()
+    found = []
+    for tag, _, words in QUALS:
+        if any(re.search(r"(?<![a-z0-9])" + w + r"(?![a-z0-9])", t) for w in words):
+            found.append(tag)
+    for rx, tags in EXAM_QUALS:
+        if re.search(rx, t):
+            found += [x for x in tags if x not in found]
+    order = [q[0] for q in QUALS]
+    return sorted(set(found), key=order.index)
+
+
 def details(title: str, desc: str, category: str, private: bool) -> dict:
     text = f"{title}. {desc}"
     posts = POSTS_RX.search(text)
@@ -93,6 +137,7 @@ def details(title: str, desc: str, category: str, private: bool) -> dict:
         "posts": posts.group(1) if posts else "",
         "last_date": date.group(1).strip(" ,") if date else "",
         "year": year.group(0) if year else str(datetime.now().year),
+        "quals": quals_of(text),
     }
 
 
