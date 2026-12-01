@@ -40,6 +40,6 @@ jobs:
         run: |
           git config user.name "job-alert-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add posted.json
+          git add posted.json jobs.json
           git diff --cached --quiet || git commit -m "Update posted alerts"
           git push
