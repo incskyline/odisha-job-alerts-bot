@@ -359,3 +359,75 @@ def make_card(d: dict, watermark: str, layout: int = 0) -> bytes:
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return buf.getvalue()
+
+
+# ------------------------------------------------------------------ dates
+MONTH_NUM = {m: i for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+
+
+def parse_date(text: str, today):
+    """'15 December 2026', 'Dec 15', '07/01/2027' -> a date (or None).
+    Numeric dates are read the Indian way: day/month/year."""
+    from datetime import date
+    if not text:
+        return None
+    t = text.lower().replace(",", " ")
+    m = re.search(r"(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)", t)
+    if m:
+        d, mo, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    else:
+        day = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\b", t)
+        mon = re.search(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", t)
+        yr = re.search(r"\b(20\d\d)\b", t)
+        if not (day and mon):
+            return None
+        d, mo = int(day.group(1)), MONTH_NUM[mon.group(1)]
+        y = int(yr.group(1)) if yr else today.year
+        if not yr and (mo, d) < (today.month, today.day) and today.month - mo > 6:
+            y += 1  # "5 Jan" seen in December means next January
+    try:
+        return date(y, mo, d)
+    except ValueError:
+        return None
+
+
+# ------------------------------------------------------------------ weekly card
+def make_digest_card(count: int, start, end, handle: str) -> bytes:
+    """'Closing This Week' card in the approved band layout."""
+    deep = "#5B1A2B"  # burgundy: urgency, still on brand
+    top, bot = 150, 566
+    img = Image.new("RGB", (W, H), PAPER)
+    dr = ImageDraw.Draw(img)
+    dr.rectangle([0, 0, W, top], fill=deep)
+    _mark(dr, 70, top / 2, 70, GOLD, deep)
+    dr.text((W / 2, top / 2 - 4), "Closing This Week", font=_font(SERIF, 96), fill=IVORY, anchor="mm")
+    dr.rectangle([0, top, W, top + 6], fill=GOLD)
+    dr.rectangle([0, bot - 6, W, bot], fill=GOLD)
+    dr.rectangle([0, bot, W, H], fill=deep)
+    dr.text((W / 2, (bot + H) / 2 - 6), "Don't Miss the Last Date", font=_font(SERIF, 86),
+            fill=GOLD, anchor="mm")
+    # emblem: a simple calendar page
+    cx, cy, r = 270, (top + bot) / 2 + 3, 138
+    dr.ellipse([cx - r, cy - r, cx + r, cy + r], fill="#FFFFFF", outline=GOLD, width=10)
+    dr.ellipse([cx - r + 18, cy - r + 18, cx + r - 18, cy + r - 18], outline=deep, width=3)
+    dr.rounded_rectangle([cx - 62, cy - 52, cx + 62, cy + 62], radius=12, outline=deep, width=8)
+    dr.rectangle([cx - 62, cy - 52, cx + 62, cy - 22], fill=deep)
+    for x in (cx - 32, cx + 32):
+        dr.line([x, cy - 70, x, cy - 40], fill=deep, width=9)
+    dr.text((cx, cy + 22), str(end.day), font=_font(SANS_BLACK, 58), fill=deep, anchor="mm")
+    # lines
+    mid, y = (470 + W - 40) / 2, top + 105
+    l1 = f"{count} Job{'s' if count != 1 else ''}"
+    f1 = _font(SANS_BLACK, 84)
+    dr.text((mid, y), l1, font=f1, fill=deep, anchor="mm")
+    tw = dr.textlength(l1, font=f1)
+    dr.rectangle([mid - tw / 2, y + 50, mid + tw / 2, y + 56], fill=GOLD)
+    rng = f"Last Dates {start.day} {start:%b} – {end.day} {end:%b}"
+    dr.text((mid, y + 135), rng, font=_fit_lines(dr, rng, SANS_BLACK, 54, W - 510, 1, 30)[0],
+            fill=BROWN, anchor="mm")
+    dr.text((mid, y + 220), "Apply Before It's Too Late", font=_font(SANS_BLACK, 44), fill=RED, anchor="mm")
+    dr.text((W - 28, bot - 22), handle, font=_font(SANS, 22), fill="#8A7A5C", anchor="rs")
+    buf = io.BytesIO()
+    img.save(buf, "PNG", optimize=True)
+    return buf.getvalue()

@@ -27,11 +27,13 @@ from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 import feedparser
 import requests
 
-from card import details, make_card
+from card import details, make_card, make_digest_card, parse_date
 from config import (CATEGORIES, CHANNEL_FOOTER, CHANNEL_USERNAME, MAX_AGE_HOURS,
                     MAX_PER_CATEGORY, MAX_POSTS_PER_RUN)
 
 STATE_FILE = Path(__file__).parent / "posted.json"
+JOBS_FILE = Path(__file__).parent / "jobs.json"  # record of posted jobs (also for the app)
+JOBS_LIMIT = 1000
 STATE_LIMIT = 1500  # how many posted headlines to remember
 IST = timezone(timedelta(hours=5, minutes=30))
 UA = {"User-Agent": "Mozilla/5.0 (JobAlertBot; +https://telegram.org)"}
@@ -289,6 +291,89 @@ def post(cat: dict, it: dict, d: dict, layout: int = 0) -> bool:
     return ok
 
 
+# ---------------------------------------------------------------- jobs record
+def load_jobs() -> list:
+    if JOBS_FILE.exists():
+        try:
+            return json.loads(JOBS_FILE.read_text())
+        except json.JSONDecodeError:
+            pass
+    return []
+
+
+def save_jobs(jobs: list) -> None:
+    JOBS_FILE.write_text(json.dumps(jobs[-JOBS_LIMIT:], ensure_ascii=False, indent=1))
+
+
+def job_record(cat: dict, it: dict, d: dict) -> dict:
+    today = datetime.now(IST).date()
+    last = parse_date(d["last_date"], today)
+    return {
+        "title": it["title"], "link": it["link"], "source": it.get("source", ""),
+        "category": cat["name"], "org": d["org"], "kind": d["kind"],
+        "posts": d["posts"], "last_date": last.isoformat() if last else None,
+        "posted_at": datetime.now(IST).isoformat(timespec="minutes"),
+    }
+
+
+# ---------------------------------------------------------------- weekly digest
+def digest_due(state: set) -> str:
+    """Sunday evening run (after 6 PM IST), once per week."""
+    now = datetime.now(IST)
+    marker = now.strftime("digest:%G-w%V")
+    if os.getenv("FORCE_DIGEST") == "1":
+        return marker
+    if now.weekday() == 6 and now.hour >= 18 and marker not in state:
+        return marker
+    return ""
+
+
+def post_digest(jobs: list) -> bool:
+    today = datetime.now(IST).date()
+    end = today + timedelta(days=7)
+    closing = {}
+    for j in jobs:
+        if not j.get("last_date"):
+            continue
+        day = datetime.fromisoformat(j["last_date"]).date()
+        if today <= day <= end:
+            key = (j["org"].lower(), j["kind"], j["posts"])
+            closing.setdefault(key, (day, j))  # one line per job
+    items = sorted(closing.values(), key=lambda x: x[0])
+    if not items:
+        print("  digest: no jobs closing this week")
+        return True
+
+    e = html.escape
+    lines = [f"⏰ <b>Closing This Week</b> ({today.day} {today:%b} – {end.day} {end:%b})", ""]
+    current = None
+    for day, j in items:
+        if day != current:
+            current = day
+            label = "Today" if day == today else ("Tomorrow" if day == today + timedelta(days=1)
+                                                  else f"{day:%a}, {day.day} {day:%b}")
+            lines += ["", f"📅 <b>{label}</b>"]
+        name = j["org"] + (f" – {j['posts']} Posts" if j["posts"] else f" {j['kind']}")
+        lines.append(f"• <a href=\"{e(j['link'])}\">{e(name)}</a>")
+    lines += ["", "🔔 Share with friends who are applying!", CHANNEL_FOOTER]
+    text = "\n".join(lines).replace("\n\n\n", "\n\n")
+    first, last_day = items[0][0], items[-1][0]
+    image = make_digest_card(len(items), first, last_day, CHANNEL_USERNAME)
+
+    if os.getenv("DRY_RUN") == "1":
+        out = Path(__file__).parent / "preview"
+        out.mkdir(exist_ok=True)
+        (out / "closing-this-week.png").write_bytes(image)
+        print("-" * 60 + "\n" + text)
+        return True
+    chat = os.environ["CHANNEL_ID"]
+    caption = f"⏰ <b>{len(items)} jobs close this week.</b> Full list below 👇"
+    telegram("sendPhoto", {"chat_id": chat, "caption": caption, "parse_mode": "HTML"},
+             {"photo": ("closing.png", image, "image/png")})
+    return telegram("sendMessage", {"chat_id": chat, "text": text[:4090], "parse_mode": "HTML",
+                                    "disable_web_page_preview": "true"})
+
+
 # ---------------------------------------------------------------- main
 def main() -> int:
     if os.getenv("DRY_RUN") != "1":
@@ -299,6 +384,7 @@ def main() -> int:
 
     state = load_state()
     seen = set(state)
+    jobs = load_jobs()
     total = 0
     # rotate layouts so two posts in a row never look the same;
     # start from a different layout every run
@@ -324,11 +410,19 @@ def main() -> int:
                 layout += 1
                 state += [it["id"], key]
                 seen.update([it["id"], key])
+                jobs.append(job_record(cat, it, d))
                 total += 1
                 time.sleep(4)  # keeps the channel within Telegram's limits
 
+    marker = digest_due(seen)
+    if marker:
+        print("[Closing This Week]")
+        if post_digest(jobs):
+            state.append(marker)
+
     if os.getenv("DRY_RUN") != "1":
         save_state(state)
+        save_jobs(jobs)
     print(f"Done. Posted {total} alerts.")
     return 0
 
