@@ -1,6 +1,7 @@
 """
 Builds the public website folder for Cloudflare Pages:
   public/feed.json      newest jobs, read by the Android app
+  public/job/<id>.html  the page behind each link shared from the app
   public/privacy.html   privacy policy (from site/)
   public/_headers       caching rules (from site/)
 The workflow then uploads the folder with wrangler.
@@ -13,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from appdata import enrich
+from pages import write_pages
 
 ROOT = Path(__file__).parent
 SITE, PUBLIC = ROOT / "site", ROOT / "public"
@@ -52,7 +54,7 @@ def main() -> None:
         shutil.copy(f, PUBLIC / f.name)
     (PUBLIC / "feed.json").write_text(
         json.dumps(feed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"feed.json: {len(feed['jobs'])} jobs")
+    print(f"feed.json: {len(feed['jobs'])} jobs, {write_pages(feed['jobs'], PUBLIC)} pages")
 
 
 if __name__ == "__main__":

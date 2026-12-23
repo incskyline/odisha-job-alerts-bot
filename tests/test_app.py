@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from appdata import DISTRICTS, districts_of, enrich, job_id, summary_of
+from pages import job_page
 from publish import IST, build_feed
 from push import CATEGORY_TOPIC, QUAL_TOPIC, condition_for, message_for, pick
 from card import QUAL_LABEL
@@ -64,6 +65,21 @@ class Feed(unittest.TestCase):
     def test_year_is_not_posts(self):
         f = build_feed([job(posts="2026", title="RBI 2026 posts"), job(2, posts="58")], datetime.now(IST))
         self.assertEqual([j["posts"] for j in f["jobs"]], ["58", ""])
+
+
+class Pages(unittest.TestCase):
+    JOB = {"id": "8342e0cefb4b", "title": "A <b>&\"x\" Recruitment", "link": "https://news.example/a", "org": "OSSC", "kind": "Recruitment",
+           "source": "Sambad", "posts": "450", "last_date": "2026-12-28", "quals": ["#Graduate"]}
+
+    def test_page(self):
+        page = job_page(self.JOB)
+        self.assertIn("A &lt;b&gt;&amp;&quot;x&quot; Recruitment", page)
+        self.assertIn("28 Dec 2026", page)
+        self.assertIn("intent://odisha-job-alerts.pages.dev/job/8342e0cefb4b#Intent;", page)
+        self.assertNotIn("news.example", page)
+
+    def test_page_without_facts(self):
+        self.assertNotIn("<dl>", job_page(self.JOB | {"posts": "", "last_date": None, "quals": []}))
 
 
 class Push(unittest.TestCase):
