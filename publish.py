@@ -25,6 +25,12 @@ def feed_job(job: dict) -> dict:
     # "Notification 2026 for ... posts" can be misread as 2026 posts
     if re.fullmatch(r"20\d\d", job.get("posts") or "") and job["posts"] in job["title"]:
         job["posts"] = ""
+    # found by dates.py; kept apart in jobs.json so Telegram doesn't use them
+    job["last_date"] = job.get("last_date") or job.pop("app_last_date", None)
+    job["exam_date"] = job.pop("app_exam_date", None)
+    job["exam_end"] = job.pop("app_exam_end", None)
+    for key in ("app_last_date", "dates_read"):
+        job.pop(key, None)
     return job
 
 
