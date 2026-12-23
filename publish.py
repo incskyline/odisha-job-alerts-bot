@@ -1,6 +1,7 @@
 """
 Builds the public website folder for Cloudflare Pages:
   public/feed.json      newest jobs, read by the Android app
+  public/job/<id>.html  the page behind each link shared from the app
   public/privacy.html   privacy policy (from site/)
   public/_headers       caching rules (from site/)
 The workflow then uploads the folder with wrangler.
@@ -13,6 +14,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from appdata import enrich
+from links import official_site, practice
+from pages import write_pages
 
 ROOT = Path(__file__).parent
 SITE, PUBLIC = ROOT / "site", ROOT / "public"
@@ -29,8 +32,14 @@ def feed_job(job: dict) -> dict:
     job["last_date"] = job.get("last_date") or job.pop("app_last_date", None)
     job["exam_date"] = job.pop("app_exam_date", None)
     job["exam_end"] = job.pop("app_exam_end", None)
+    job["age_min"] = job.pop("app_age_min", None)
+    job["age_max"] = job.pop("app_age_max", None)
     for key in ("app_last_date", "dates_read"):
         job.pop(key, None)
+    job["official_url"] = official_site(job["title"]) or None
+    exam = practice(job["title"])
+    job["pyq_url"] = f"{exam['url']}?utm_source=jobapp" if exam else None
+    job["pyq_exam"] = exam["exam"] if exam else None
     return job
 
 
@@ -52,7 +61,7 @@ def main() -> None:
         shutil.copy(f, PUBLIC / f.name)
     (PUBLIC / "feed.json").write_text(
         json.dumps(feed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"feed.json: {len(feed['jobs'])} jobs")
+    print(f"feed.json: {len(feed['jobs'])} jobs, {write_pages(feed['jobs'], PUBLIC)} pages")
 
 
 if __name__ == "__main__":

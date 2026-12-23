@@ -1,5 +1,5 @@
 """
-Finds last dates and exam dates for the Android app by reading each job's
+Finds last dates, exam dates and age limits for the Android app by reading each job's
 headline and the article it links to. Runs after bot.py has posted, and only
 writes the app_* fields, so Telegram posts and the Sunday digest don't change.
 
@@ -25,6 +25,7 @@ JOBS_FILE = Path(__file__).parent / "jobs.json"
 IST = timezone(timedelta(hours=5, minutes=30))
 BOT = "JobAlertBot"
 UA = {"User-Agent": f"Mozilla/5.0 ({BOT}; +https://telegram.org)"}
+READ = 2                  # raised when articles must be read again for something new
 MAX_PAGES = 40            # per run; older jobs are filled in over a few runs
 MAX_AGE_DAYS = 30
 MAX_BYTES = 3_000_000
@@ -151,6 +152,53 @@ def exam_date_in(text: str, posted: date):
     return (min(ok), max(ok)) if max(ok) - min(ok) <= timedelta(days=21) else None
 
 
+# ------------------------------------------------------------------ age limits in text
+_NUM = r"(\d{2})(?!\d|\s*%)"
+_YRS = r"\s*(?:years?|yrs?)?\.?"
+_AGE_RANGE = re.compile(
+    rf"\bag(?:e|ed)\b[^.\n]{{0,60}}?\b{_NUM}{_YRS}\s*(?:to|and|-|–|—)\s*(?:(?:a\s+)?max(?:imum)?\s*(?:age)?\s*(?:of)?\s*:?\s*)?{_NUM}\s*(?:years?|yrs?)", re.I)
+_AGE_MAX = [re.compile(p, re.I) for p in (
+    rf"\b(?:maximum|max\.?|upper)\s+age(?:\s+limit)?\b[^.\n\d]{{0,40}}{_NUM}\s*(?:years?|yrs?)",
+    rf"\bage(?:\s+limit)?\b[^.\n\d]{{0,40}}\b(?:not (?:be )?(?:more than|above|exceed(?:ing)?)|up ?to|below|under|maximum)\s+(?:of\s+)?{_NUM}\s*(?:years?|yrs?)",
+)]
+_AGE_MIN = [re.compile(p, re.I) for p in (
+    rf"\bmin(?:imum|\.)?\s+age(?:\s+limit)?\b[^.\n\d]{{0,40}}{_NUM}\s*(?:years?|yrs?)",
+)]
+# someone else's limit, not the general one
+_NOT_GENERAL = re.compile(r"relax|\bSC\b|\bST\b|\bOBC\b|\bSEBC\b|\bPwD\b|ex-?service|retire|superannuat|\bwomen\b|\bfemale\b", re.I)
+
+_BY_POST = re.compile(r"\bage\b[^.\n]{0,80}(?:var(?:y|ies)|differ|post-?\s?wise|depend|different)|"
+                      r"(?:post-?\s?wise|different)[^.\n]{0,30}\bage\b", re.I)
+
+
+def ages_in(text: str):
+    """(youngest, oldest) for the general category, either of them None. When a
+    notice has several posts with different limits there is no single answer."""
+    if _BY_POST.search(text):
+        return None, None
+    low, high = set(), set()
+    for m in _AGE_RANGE.finditer(text):
+        if not _NOT_GENERAL.search(m.group(0)):
+            low.add(int(m.group(1)))
+            high.add(int(m.group(2)))
+    for found, patterns in ((high, _AGE_MAX), (low, _AGE_MIN)):
+        for rx in patterns:
+            for m in rx.finditer(text):
+                if not _NOT_GENERAL.search(m.group(0)):
+                    found.add(int(m.group(1)))
+    if len(low) > 1 or len(high) > 1:
+        return None, None
+    oldest = high.pop() if high else None
+    youngest = low.pop() if low else None
+    if oldest is not None and not 20 <= oldest <= 65:
+        oldest = None
+    if youngest is not None and not 14 <= youngest <= 40:
+        youngest = None
+    if oldest and youngest and youngest >= oldest:
+        return None, None
+    return youngest, oldest
+
+
 # ------------------------------------------------------------------ reading an article
 _DROP = re.compile(r"<(script|style|nav|header|footer|aside|noscript|form|select)\b.*?</\1\s*>", re.I | re.S)
 _LINK = re.compile(r"<a\b[^>]*>(.*?)</a\s*>", re.I | re.S)
@@ -215,7 +263,7 @@ class Reader:
 
 # ------------------------------------------------------------------ jobs.json
 def fill(job: dict, text: str) -> None:
-    """Sets app_last_date, app_exam_date and app_exam_end from the headline, else the article."""
+    """Sets app_last_date, app_exam_date, app_exam_end and the app_age_ limits from the headline, else the article."""
     posted = datetime.fromisoformat(job["posted_at"]).date()
     title = job["title"] + "."
     if job["kind"] in OPEN_KINDS and not job.get("last_date"):
@@ -227,6 +275,12 @@ def fill(job: dict, text: str) -> None:
         job["app_exam_date"] = exam[0].isoformat()
         if exam[1] > exam[0]:  # held over several days
             job["app_exam_end"] = exam[1].isoformat()
+    if job["kind"] in OPEN_KINDS:
+        youngest, oldest = ages_in(text)
+        if youngest:
+            job["app_age_min"] = youngest
+        if oldest:
+            job["app_age_max"] = oldest
 
 
 def readable(link: str) -> bool:
@@ -237,7 +291,7 @@ def readable(link: str) -> bool:
 def update(jobs: list, now: datetime, reader=None) -> int:
     """Reads each recent job once. Returns how many were looked at."""
     since = (now - timedelta(days=MAX_AGE_DAYS)).isoformat()
-    todo = [j for j in reversed(jobs) if not j.get("dates_read") and j["posted_at"] >= since][:MAX_PAGES]
+    todo = [j for j in reversed(jobs) if j.get("dates_read") != READ and j["posted_at"] >= since][:MAX_PAGES]
     reader = reader or Reader()
     sites = {}
     for j in todo:
@@ -250,7 +304,7 @@ def update(jobs: list, now: datetime, reader=None) -> int:
         for group in pool.map(one_site, sites.values()):
             for job, text in group:
                 fill(job, text)
-                job["dates_read"] = True
+                job["dates_read"] = READ
     return len(todo)
 
 

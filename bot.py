@@ -29,6 +29,7 @@ import requests
 
 from appdata import enrich
 from card import QUAL_LABEL, details, make_card, make_digest_card, parse_date
+from links import practice
 from config import (CATEGORIES, CHANNEL_FOOTER, CHANNEL_USERNAME, MAX_AGE_HOURS,
                     MAX_PER_CATEGORY, MAX_POSTS_PER_RUN)
 
@@ -235,7 +236,11 @@ def build_caption(cat: dict, it: dict, d: dict) -> str:
     lines.append(f"📁 <b>Category:</b> {e(cat['name'])}")
     if it.get("source"):
         lines.append(f"📰 <b>Source:</b> {e(it['source'])}")
-    lines += ["", f"🔗 <a href=\"{e(it['link'])}\">{CTA[d['kind']]}</a>", ""]
+    lines += ["", f"🔗 <a href=\"{e(it['link'])}\">{CTA[d['kind']]}</a>"]
+    exam = practice(it["title"])
+    if exam:
+        lines.append("📝 Practise previous papers: " + e(f"{exam['url']}?utm_source=telegram&utm_medium=post"))
+    lines.append("")
     lines.append(" ".join([cat["hashtag"], *d.get("quals", []), tag(d["org"])]))
     lines.append(CHANNEL_FOOTER)
     caption = "\n".join(lines)

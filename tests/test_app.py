@@ -4,7 +4,10 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from bot import build_caption
+from links import official_site, practice
 from appdata import DISTRICTS, districts_of, enrich, job_id, summary_of
+from pages import job_page
 from publish import IST, build_feed
 from push import CATEGORY_TOPIC, QUAL_TOPIC, condition_for, message_for, pick
 from card import QUAL_LABEL
@@ -66,6 +69,21 @@ class Feed(unittest.TestCase):
         self.assertEqual([j["posts"] for j in f["jobs"]], ["58", ""])
 
 
+class Pages(unittest.TestCase):
+    JOB = {"id": "8342e0cefb4b", "title": "A <b>&\"x\" Recruitment", "link": "https://news.example/a", "org": "OSSC", "kind": "Recruitment",
+           "source": "Sambad", "posts": "450", "last_date": "2026-12-28", "quals": ["#Graduate"]}
+
+    def test_page(self):
+        page = job_page(self.JOB)
+        self.assertIn("A &lt;b&gt;&amp;&quot;x&quot; Recruitment", page)
+        self.assertIn("28 Dec 2026", page)
+        self.assertIn("intent://odisha-job-alerts.pages.dev/job/8342e0cefb4b#Intent;", page)
+        self.assertNotIn("news.example", page)
+
+    def test_page_without_facts(self):
+        self.assertNotIn("<dl>", job_page(self.JOB | {"posts": "", "last_date": None, "quals": []}))
+
+
 class Push(unittest.TestCase):
     def test_every_category_and_qualification_has_a_topic(self):
         self.assertEqual({c["name"] for c in CATEGORIES}, set(CATEGORY_TOPIC))
@@ -89,6 +107,44 @@ class Push(unittest.TestCase):
         self.assertEqual(len(got), 5)
         self.assertEqual({j["category"] for j in got}, set(CATEGORY_TOPIC))
         self.assertEqual(len(pick(jobs[:2], 5)), 2)
+
+
+class Links(unittest.TestCase):
+    def test_practice_pages(self):
+        for title, want in [("OPSC OCS 2026 Notification Out for 200 posts", "OPSC OCS"),
+                            ("Odisha Civil Services Exam 2026: Apply", "OPSC OCS"),
+                            ("OPSC ASO Recruitment 2026", "OPSC ASO"),
+                            ("UPSC CSE 2027 Notification", "UPSC Civil Services"),
+                            ("UPSC NDA 2027", None), ("OPSC OCS Mains Admit Card", None),
+                            ("OSSC CGL 2026", None), ("OPSC Assistant Professor", None)]:
+            self.assertEqual(practice(title).get("exam"), want, title)
+
+    def test_official_site_is_the_first_named(self):
+        for title, want in [("ESIC MO Recruitment 2026 through UPSC CMSE", "https://esic.gov.in"),
+                            ("OSSC CGL Specialist Answer Key", "https://www.ossc.gov.in"),
+                            ("SSC steno grade C", "https://ssc.gov.in"),
+                            ("RRB NTPC Admit Card", "https://www.rrbapply.gov.in"),
+                            ("RRB PO Mains result", ""), ("IBPS RRB PO 2026", "https://www.ibps.in"),
+                            ("Sarkari Naukri Year Ender: Top 5 Govt Departments With Highest Vacancies (IBPS)", ""),
+                            ("TCS hiring freshers", "")]:
+            self.assertEqual(official_site(title), want, title)
+
+    def test_feed_and_caption(self):
+        now = datetime(2026, 12, 23, tzinfo=IST)
+        a, b = build_feed([job(1, title="OPSC ASO Recruitment 2026", org="OPSC"),
+                           job(2, title="TCS hiring", org="TCS")], now)["jobs"]
+        a, b = (a, b) if a["org"] == "OPSC" else (b, a)
+        self.assertEqual(a["pyq_url"], "https://pyqsaathi.com/exam/opsc-opsc-aso?utm_source=jobapp")
+        self.assertIsNone(b["pyq_url"])
+        cat = {"name": "Odisha Govt Jobs", "hashtag": "#Odisha"}
+        d = {"kind": "Recruitment", "org": "X", "posts": "", "last_date": ""}
+        cap = lambda t: build_caption(cat, {"title": t, "link": "https://x.in", "source": "S"}, d)
+        line = ("📝 Practise previous papers: https://pyqsaathi.com/exam/opsc-opsc-aso"
+                "?utm_source=telegram&amp;utm_medium=post")
+        self.assertIn(line, cap("OPSC ASO Recruitment 2026"))
+        # every other post stays exactly as before
+        self.assertEqual(cap("OPSC ASO Recruitment 2026").replace("\n" + line, ""),
+                         cap("OPSC XYZ Recruitment 2026").replace("XYZ", "ASO"))
 
 
 if __name__ == "__main__":
