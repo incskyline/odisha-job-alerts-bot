@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from appdata import enrich
+from links import official_site, practice
 from pages import write_pages
 
 ROOT = Path(__file__).parent
@@ -33,6 +34,10 @@ def feed_job(job: dict) -> dict:
     job["exam_end"] = job.pop("app_exam_end", None)
     for key in ("app_last_date", "dates_read"):
         job.pop(key, None)
+    job["official_url"] = official_site(job["title"]) or None
+    exam = practice(job["title"])
+    job["pyq_url"] = f"{exam['url']}?utm_source=jobapp" if exam else None
+    job["pyq_exam"] = exam["exam"] if exam else None
     return job
 
 
