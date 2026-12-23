@@ -1,0 +1,20 @@
+[
+  {
+    "exam": "OPSC OCS",
+    "url": "https://pyqsaathi.com/exam/opsc-ocs-prelims",
+    "all": ["\\b(opsc|odisha public service commission|odisha)\\b", "\\b(ocs|civil services?)\\b"],
+    "none": ["\\bmains?\\b", "\\binterview\\b", "\\bfinal result\\b", "\\bjudicial\\b"]
+  },
+  {
+    "exam": "OPSC ASO",
+    "url": "https://pyqsaathi.com/exam/opsc-opsc-aso",
+    "all": ["\\b(opsc|odisha public service commission)\\b", "\\b(aso|assistant section officers?)\\b"],
+    "none": ["\\binterview\\b", "\\bfinal result\\b"]
+  },
+  {
+    "exam": "UPSC Civil Services",
+    "url": "https://pyqsaathi.com/exam/upsc-cse-prelims",
+    "all": ["\\b(upsc|union public service commission)\\b", "\\b(cse|civil services?|ias|ips)\\b"],
+    "none": ["\\bmains?\\b", "\\binterview\\b", "\\bfinal result\\b"]
+  }
+]
