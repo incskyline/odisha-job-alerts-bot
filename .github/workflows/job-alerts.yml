@@ -42,6 +42,14 @@ jobs:
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
         run: python bot.py
 
+      # Last dates and exam dates for the app. Telegram is done by now, and a
+      # problem here must not stop the posted list from being saved.
+      - name: Read dates from articles
+        if: ${{ !inputs.test_only }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python dates.py
+
       - name: Save posted list
         if: ${{ !inputs.test_only }}
         run: |
