@@ -1159,7 +1159,8 @@
   "districts": [],
   "summary": "",
   "app_last_date": "2026-12-31",
-  "dates_read": true
+  "dates_read": 2,
+  "app_age_max": 50
  },
  {
   "title": "UPSC Recruitment 2026: Applications open for direct recruitment to central government posts; Check last date and how to apply",
@@ -1175,7 +1176,7 @@
   "id": "68500b194c9f",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "CRPF Draft Recruitment Rules Cut UPSC Direct Entry for Assistant Commandants to 25%",
@@ -1191,7 +1192,7 @@
   "id": "c4d0921f0c53",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "OUSSC Reviews Preparations For Sub-Inspector Recruitment Exam On Dec 26-27",
@@ -1209,7 +1210,7 @@
   "summary": "",
   "app_exam_date": "2026-12-26",
   "app_exam_end": "2026-12-27",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Fresher hiring shifts towards GCCs as IT cos’ hiring stays flat",
@@ -1225,7 +1226,7 @@
   "id": "62405d334c6f",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "OUAT Medical Officer Recruitment 2026 – Apply Offline",
@@ -1244,7 +1245,7 @@
   "districts": [],
   "summary": "",
   "app_last_date": "2026-12-29",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "IBPS RRB PO 2026: Exam on December 20, admit cards released; recruitment to be held for 13,745 posts",
@@ -1263,7 +1264,7 @@
   "districts": [],
   "summary": "",
   "app_exam_date": "2026-12-20",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Budget 2027: IT freshers face a silent hiring squeeze. Can the budget help?",
@@ -1281,7 +1282,7 @@
   "id": "c6e8237edee2",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "AI hiring: India sees 20% surge as IT recruitment falls and fresher jobs remain flat",
@@ -1297,7 +1298,7 @@
   "id": "dd7a8f8ba1c1",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Beyond TCS, Infosys and Wipro, GCCs could hire up to 1.7 lakh freshers in FY27",
@@ -1313,7 +1314,7 @@
   "id": "721dc0014bbe",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Odisha Home Department Adds 100 Posts | Check Police Ranks",
@@ -1329,7 +1330,7 @@
   "id": "24a76830d5af",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "UPSC CBI DSP LDCE 2027 Notification Out - Apply Online For 14 Posts",
@@ -1348,7 +1349,7 @@
   "app_last_date": "2027-01-05",
   "app_exam_date": "2027-02-27",
   "app_exam_end": "2027-02-28",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "UPSC ESE 2026 Final Result Declared: 469 Candidates Recommended, Check Branch-Wise Toppers",
@@ -1364,7 +1365,7 @@
   "id": "c458cfbc713f",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "UPSC Declares Engineering Services 2026 Final Result, Check Branch-Wise Toppers",
@@ -1380,7 +1381,7 @@
   "id": "63d284821fe1",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "IBPS RRB PO prelims scorecard 2026 released at ibps.in: Check direct link to download here",
@@ -1399,7 +1400,7 @@
   "districts": [],
   "summary": "",
   "app_exam_date": "2026-12-20",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "RRB Group D Vacancy 2026-27 (OUT): 35,600 Posts Approved, Check Post-Wise Vacancy Details Here",
@@ -1417,7 +1418,9 @@
   "id": "31e90cddeb58",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2,
+  "app_age_min": 18,
+  "app_age_max": 33
  },
  {
   "title": "Railway Board Approves 35,600 RRB Group D Vacancies; Golden Opportunity for Pune Aspirants",
@@ -1435,7 +1438,9 @@
   "id": "c0bc8fb75c03",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2,
+  "app_age_min": 18,
+  "app_age_max": 33
  },
  {
   "title": "IOCL Recruitment 2026 – Apply Online for 34 Trade Apprentice, Technician Apprentice and More Posts",
@@ -1452,7 +1457,9 @@
   "districts": [],
   "summary": "",
   "app_last_date": "2027-01-01",
-  "dates_read": true
+  "dates_read": 2,
+  "app_age_min": 18,
+  "app_age_max": 24
  },
  {
   "title": "IBPS Clerk Prelims Result 2026 Declared at ibps.in, direct link here; Mains exam on December 27",
@@ -1471,7 +1478,7 @@
   "districts": [],
   "summary": "",
   "app_exam_date": "2026-12-27",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "ଦଶମ ପାସ୍ ପିଲାଙ୍କୁ ଚାକିରି! Special Report On Odisha Job Update | Vacancies in Malkangiri Municipality",
@@ -1489,7 +1496,9 @@
    "Malkangiri"
   ],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2,
+  "app_age_min": 18,
+  "app_age_max": 45
  },
  {
   "title": "RRB Group D Vacancy 2026-27 Out: 5,600 Vacancies Approved Across 15 Categories, Check Post-Wise Details Here",
@@ -1507,7 +1516,7 @@
   "id": "2e39a2e62f27",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Railway Group D recruitment 2026-27: 35,600 vacancies approved across 15 categories",
@@ -1525,7 +1534,7 @@
   "id": "ddee9411d36b",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "IBPS RRB PO Mains Admit Card 2026 Out, Download Link, Exam Date",
@@ -1543,7 +1552,7 @@
   "id": "3f724cc66e15",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "RRB NTPC Graduate Admit Card 2026 Shortly for December 23 Exam; Check Download Steps Here",
@@ -1562,7 +1571,7 @@
   "districts": [],
   "summary": "",
   "app_exam_date": "2026-12-23",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "RRB NTPC Graduate City Slip 2026 Released: Check Exam Schedule, City Details and Admit Card",
@@ -1582,7 +1591,7 @@
   "summary": "",
   "app_exam_date": "2026-12-23",
   "app_exam_end": "2026-12-31",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "IISER Berhampur Post-Doctoral Research Fellow (Chemical Sciences) Recruitment 2026 – Apply Online",
@@ -1601,7 +1610,7 @@
   ],
   "summary": "",
   "app_last_date": "2027-01-15",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Odisha SSB recruitment exams 2026: Librarian, junior assistant, lab assistant tests to be held in CBT mode",
@@ -1617,7 +1626,7 @@
   "id": "1133754d0f0b",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Odisha’s Rs 84,614 Crore Investment Push: 37 Projects Promise 39,095 Jobs, But When Will They Become Reality?",
@@ -1633,7 +1642,7 @@
   "id": "da3b0b80e202",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Odisha Govt promises more jobs with Project Announcements",
@@ -1649,7 +1658,7 @@
   "id": "692caa377cde",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "CRPF Paramedical Staff Recruitment 2027: Notification OUT for 502 Group B & C Posts; Check Eligibility & Other Details",
@@ -1666,7 +1675,7 @@
   "districts": [],
   "summary": "",
   "app_last_date": "2027-01-30",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Sarkari Naukri Year Ender 2026: Top 5 Govt Departments With Highest Vacancies (IBPS, SBI, RRB & SSC)",
@@ -1682,7 +1691,9 @@
   "id": "03598e6512d9",
   "districts": [],
   "summary": "",
-  "dates_read": true
+  "dates_read": 2,
+  "app_age_min": 18,
+  "app_age_max": 40
  },
  {
   "title": "NABARD Assistant Manager Recruitment 2027: 158 Vacancies Announced",
@@ -1699,7 +1710,9 @@
   "districts": [],
   "summary": "",
   "app_last_date": "2027-01-11",
-  "dates_read": true
+  "dates_read": 2,
+  "app_age_min": 21,
+  "app_age_max": 30
  },
  {
   "title": "UPSC extends NDA, NA, CDS 2027 application deadline to December 24",
@@ -1717,7 +1730,7 @@
   "summary": "",
   "app_last_date": "2026-12-24",
   "app_exam_date": "2027-04-11",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "IPPB Recruitment 2026 - Apply Online for 285 Junior Associate and Assistant Manager Posts",
@@ -1734,7 +1747,7 @@
   "districts": [],
   "summary": "India Post Payments Bank (IPPB) has published the Recruitment 2026 notification for 285 vacancies, including Assistant Manager (Scale-I) and Junior Associate (No Scale) posts. The online application ...",
   "app_last_date": "2027-01-10",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "UPSC NDA, CDS 1 Registration 2027: Last Date Extended, Check Steps To Apply and Other Details Here",
@@ -1752,7 +1765,7 @@
   "summary": "UPSC has extended the NDA 1 and CDS 1 2027 application deadline to December 24, 2026. Check revised dates, vacancies and application details here.",
   "app_last_date": "2026-12-24",
   "app_exam_date": "2027-04-11",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "UPSC Extends Last Date for NDA, CDS 2027 Applications for 845 Defence Vacancies, Apply by December 24",
@@ -1770,7 +1783,7 @@
   "summary": "The Union Public Service Commission (UPSC) has extended the application deadline for the National Defence Academy and Naval Academy Examination (NDA & NA-I) 2027 and the Combined Defence Services ...",
   "app_last_date": "2026-12-24",
   "app_exam_date": "2027-04-11",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "NABARD Grade A Recruitment 2027: Apply for 158 Assistant Manager posts at nabard.org, direct link to register here",
@@ -1786,7 +1799,7 @@
   "id": "d2d31a2b8a65",
   "districts": [],
   "summary": "NABARD will recruit for Grade A posts. The direct link to apply for 158 Assistant Manager posts is given here.",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "Canara Bank Recruitment 2026 – Apply Online for 2 Internal Ombudsman, Chief Digital Officer Posts",
@@ -1803,7 +1816,7 @@
   "districts": [],
   "summary": "Canara Bank has announced the Recruitment 2026 notification for 2 vacancies, including Internal Ombudsman and Chief Digital Officer posts. Online applications will be accepted from 24 December 2026 to ...",
   "app_last_date": "2027-01-14",
-  "dates_read": true
+  "dates_read": 2
  },
  {
   "title": "NABARD Grade A Apply Online 2026 Link Active, 158 Vacancies",
@@ -1819,6 +1832,22 @@
   "id": "8342e0cefb4b",
   "districts": [],
   "summary": "NABARD Grade A Apply Online 2026 link is active for 158 vacancies. Check the direct application link, registration steps, application fee, required documents and last date to apply.",
-  "dates_read": true
+  "dates_read": 2
+ },
+ {
+  "title": "SSC Stenographer Grade C, D result 2026 released at ssc.gov.in; 24,410 candidates qualify for Skill Test: Check direct link to download",
+  "link": "https://timesofindia.indiatimes.com/education/news/ssc-stenographer-grade-c-d-result-2026-released-at-ssc-gov-in-24410-candidates-qualify-for-skill-test-direct-link-to-download-here/articleshow/136988449.cms",
+  "source": "The Times of India",
+  "category": "Results & Admit Cards",
+  "org": "SSC Stenographer Grade C",
+  "kind": "Result",
+  "posts": "",
+  "last_date": null,
+  "quals": [],
+  "posted_at": "2026-12-24T01:11+05:30",
+  "id": "8a1e6a8d3a88",
+  "districts": [],
+  "summary": "The Staff Selection Commission (SSC) has declared the results of the Stenographer Grade C and Grade D examination 2026. Candidates who appeared for the computer-based examination can check the result ...",
+  "dates_read": 2
  }
 ]
