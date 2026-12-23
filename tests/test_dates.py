@@ -4,7 +4,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from dates import Reader, article_text, exam_date_in, fill, last_date_in, readable, update
+from dates import Reader, ages_in, article_text, exam_date_in, fill, last_date_in, readable, update
 from publish import IST, build_feed
 
 DAY = date(2026, 12, 9)
@@ -76,6 +76,29 @@ class ExamDate(unittest.TestCase):
                      "The exam is likely on 18 January 2027", "exam in Feb–Mar 2027", "Each question carries 3 Mark\nExam",
                      "Exam on 5 January 2027. Exam on 20 March 2027.", "exam admit card released on 12 December 2026"):
             self.assertIsNone(exam(text), text)
+
+
+class AgeLimits(unittest.TestCase):
+    def test_plain(self):
+        self.assertEqual(ages_in("Age limit is 18 to 33 years as on 1 January 2027."), (18, 33))
+        self.assertEqual(ages_in("Age Limit Minimum 18 years and maximum 24 years as on 30.11.2026"), (18, 24))
+        self.assertEqual(ages_in("Maximum age is 50 years."), (None, 50))
+        self.assertEqual(ages_in("Age: 21-38 years. Age limit: 21 to 38 years"), (21, 38))
+
+    def test_no_single_answer(self):
+        for text in ("Clerk age limit: 18 to 28 years.\nOfficer age limit: 21 to 35 years.",
+                     "Age Limit Varies by post\nManager age 23 to 33 years",
+                     "Age Limit 20 to 35 Years (Post-wise)",
+                     "Upper age limit for SC candidates is 43 years", "Retirement age is 60 years",
+                     "Select your Age Range Under 18"):
+            self.assertEqual(ages_in(text), (None, None), text)
+
+    def test_reaches_the_feed(self):
+        j = job(kind="Recruitment")
+        fill(j, "Age limit is 21 to 38 years.")
+        out = build_feed([j], datetime(2026, 12, 23, tzinfo=IST))["jobs"][0]
+        self.assertEqual((out["age_min"], out["age_max"]), (21, 38))
+        self.assertFalse([k for k in out if k.startswith("app_")])
 
 
 class Articles(unittest.TestCase):

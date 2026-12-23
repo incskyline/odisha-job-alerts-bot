@@ -32,6 +32,8 @@ def feed_job(job: dict) -> dict:
     job["last_date"] = job.get("last_date") or job.pop("app_last_date", None)
     job["exam_date"] = job.pop("app_exam_date", None)
     job["exam_end"] = job.pop("app_exam_end", None)
+    job["age_min"] = job.pop("app_age_min", None)
+    job["age_max"] = job.pop("app_age_max", None)
     for key in ("app_last_date", "dates_read"):
         job.pop(key, None)
     job["official_url"] = official_site(job["title"]) or None
