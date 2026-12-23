@@ -17,6 +17,7 @@ CHANNEL_FOOTER = "📢 Join for daily job alerts: @odishajobalertsfree"
 MAX_AGE_HOURS = 30      # ignore anything older than this
 MAX_PER_CATEGORY = 3    # max posts per category per run
 MAX_POSTS_PER_RUN = 12  # max posts per run (3 runs a day = up to 36 posts)
+MAX_PUSH_PER_RUN = 5    # max app notifications per run (Telegram is not affected)
 
 JOB_WORDS = [
     "recruitment", "vacancy", "vacancies", "notification", "apply",
