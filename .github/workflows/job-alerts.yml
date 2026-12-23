@@ -5,7 +5,12 @@ on:
     - cron: "35 2 * * *"
     - cron: "35 7 * * *"
     - cron: "35 13 * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      test_only:
+        description: "Test the app feed and Firebase key only (posts nothing, sends nothing)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -29,6 +34,7 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Post new job alerts
+        if: ${{ !inputs.test_only }}
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
@@ -37,9 +43,41 @@ jobs:
         run: python bot.py
 
       - name: Save posted list
+        if: ${{ !inputs.test_only }}
         run: |
           git config user.name "job-alert-bot"
           git config user.email "bot@users.noreply.github.com"
           git add posted.json jobs.json
           git diff --cached --quiet || git commit -m "Update posted alerts"
           git push
+
+      # ---- Android app. Telegram is already done by now, so a problem below
+      # ---- can't stop or repeat channel posts.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Publish feed.json and privacy.html
+        id: publish
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROJECT: odisha-job-alerts
+          TEST_ONLY: ${{ inputs.test_only }}
+        run: |
+          python publish.py
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Cloudflare secrets are not set, so feed.json was not published."
+            if [ "$TEST_ONLY" = "true" ]; then exit 1; else exit 0; fi
+          fi
+          # Makes the project on the first run; fails harmlessly once it exists
+          npx --yes wrangler@4.177.0 pages project create "$PROJECT" --production-branch main || true
+          npx --yes wrangler@4.177.0 pages deploy public --project-name "$PROJECT" --branch main --commit-dirty=true
+
+      - name: Send app notifications
+        if: ${{ !cancelled() && steps.publish.conclusion != 'skipped' }}
+        env:
+          FCM_SERVICE_ACCOUNT_JSON: ${{ secrets.FCM_SERVICE_ACCOUNT_JSON }}
+          TEST_ONLY: ${{ inputs.test_only }}
+        run: |
+          if [ "$TEST_ONLY" = "true" ]; then python push.py --check; else python push.py; fi

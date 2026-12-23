@@ -27,12 +27,14 @@ from urllib.parse import parse_qs, quote_plus, unquote, urlparse
 import feedparser
 import requests
 
+from appdata import enrich
 from card import QUAL_LABEL, details, make_card, make_digest_card, parse_date
 from config import (CATEGORIES, CHANNEL_FOOTER, CHANNEL_USERNAME, MAX_AGE_HOURS,
                     MAX_PER_CATEGORY, MAX_POSTS_PER_RUN)
 
 STATE_FILE = Path(__file__).parent / "posted.json"
 JOBS_FILE = Path(__file__).parent / "jobs.json"  # record of posted jobs (also for the app)
+NEW_JOBS_FILE = Path(__file__).parent / "new_jobs.json"  # this run only, for push.py
 JOBS_LIMIT = 1000
 STATE_LIMIT = 1500  # how many posted headlines to remember
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -297,26 +299,27 @@ def post(cat: dict, it: dict, d: dict, layout: int = 0) -> bool:
 def load_jobs() -> list:
     if JOBS_FILE.exists():
         try:
-            return json.loads(JOBS_FILE.read_text())
+            return json.loads(JOBS_FILE.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             pass
     return []
 
 
 def save_jobs(jobs: list) -> None:
-    JOBS_FILE.write_text(json.dumps(jobs[-JOBS_LIMIT:], ensure_ascii=False, indent=1))
+    JOBS_FILE.write_text(json.dumps(jobs[-JOBS_LIMIT:], ensure_ascii=False, indent=1),
+                         encoding="utf-8")
 
 
 def job_record(cat: dict, it: dict, d: dict) -> dict:
     today = datetime.now(IST).date()
     last = parse_date(d["last_date"], today)
-    return {
+    return enrich({
         "title": it["title"], "link": it["link"], "source": it.get("source", ""),
         "category": cat["name"], "org": d["org"], "kind": d["kind"],
         "posts": d["posts"], "last_date": last.isoformat() if last else None,
         "quals": d.get("quals", []),
         "posted_at": datetime.now(IST).isoformat(timespec="minutes"),
-    }
+    }, it.get("desc", ""))
 
 
 # ---------------------------------------------------------------- weekly digest
@@ -387,7 +390,8 @@ def main() -> int:
 
     state = load_state()
     seen = set(state)
-    jobs = load_jobs()
+    jobs = [enrich(j) for j in load_jobs()]  # older records get an id too
+    new_jobs = []
     total = 0
     # rotate layouts so two posts in a row never look the same;
     # start from a different layout every run
@@ -413,7 +417,8 @@ def main() -> int:
                 layout += 1
                 state += [it["id"], key]
                 seen.update([it["id"], key])
-                jobs.append(job_record(cat, it, d))
+                new_jobs.append(job_record(cat, it, d))
+                jobs.append(new_jobs[-1])
                 total += 1
                 time.sleep(4)  # keeps the channel within Telegram's limits
 
@@ -423,6 +428,7 @@ def main() -> int:
         if post_digest(jobs):
             state.append(marker)
 
+    NEW_JOBS_FILE.write_text(json.dumps(new_jobs, ensure_ascii=False), encoding="utf-8")
     if os.getenv("DRY_RUN") != "1":
         save_state(state)
         save_jobs(jobs)

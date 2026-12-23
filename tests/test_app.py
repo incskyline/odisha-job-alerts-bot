@@ -1,0 +1,95 @@
+import sys
+import unittest
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from appdata import DISTRICTS, districts_of, enrich, job_id, summary_of
+from publish import IST, build_feed
+from push import CATEGORY_TOPIC, QUAL_TOPIC, condition_for, message_for, pick
+from card import QUAL_LABEL
+from config import CATEGORIES
+
+
+def job(n=1, cat="Bank Jobs", quals=(), **kw):
+    return {"title": f"Job {n}", "link": f"https://x.in/{n}", "category": cat, "kind": "Recruitment",
+            "posts": "", "quals": list(quals), "posted_at": f"2026-12-23T08:{n % 60:02d}+05:30", **kw}
+
+
+class Districts(unittest.TestCase):
+    def test_all_30(self):
+        self.assertEqual(len(DISTRICTS), 30)
+        for d in DISTRICTS:
+            self.assertEqual(districts_of(f"{d} district recruitment"), [d])
+
+    def test_alternates_and_cities(self):
+        for text, want in [("NIT Rourkela", "Sundargarh"), ("Baleswar Zilla", "Balasore"),
+                           ("IISER Berhampur", "Ganjam"), ("AIIMS Bhubaneswar", "Khordha"),
+                           ("Kendujhar", "Keonjhar"), ("Sonepur", "Subarnapur")]:
+            self.assertEqual(districts_of(text), [want])
+
+    def test_not_stated(self):
+        for t in ("OSSC CGL Recruitment 2026", "Purified water plant", "Minister Hardeep Singh Puri on jobs",
+                  "Jaipur Metro"):
+            self.assertEqual(districts_of(t), [], t)
+
+    def test_dateline_is_not_a_location(self):
+        self.assertEqual(districts_of("OSSC jobs", "Bhubaneswar: The commission will hire"), [])
+        self.assertEqual(districts_of("OSSC jobs", "Cuttack, Dec 22: Posts in Puri"), ["Puri"])
+        self.assertEqual(districts_of("Nurse jobs", "Posts at Cuttack and Puri"), ["Cuttack", "Puri"])
+
+
+class Records(unittest.TestCase):
+    def test_id_stable_and_kept(self):
+        self.assertEqual(job_id("https://a.in/1"), job_id(" https://a.in/1 "))
+        self.assertEqual(enrich({**job(), "id": "old"})["id"], "old")
+
+    def test_summary(self):
+        self.assertEqual(summary_of("T", "<b>Apply</b> &amp; win  https://x.in/a now"), "Apply & win now")
+        self.assertEqual(summary_of("Same", "Same..."), "")
+        s = summary_of("T", "word " * 200)
+        self.assertLessEqual(len(s), 300)
+        self.assertTrue(s.endswith("word…"))
+
+
+class Feed(unittest.TestCase):
+    def test_newest_first_max_300_unique(self):
+        jobs = [job(n, posted_at=f"2026-12-{1 + n // 60:02d}T08:{n % 60:02d}+05:30") for n in range(400)]
+        feed = build_feed(jobs + [jobs[-1]], datetime(2026, 12, 23, tzinfo=IST))
+        self.assertEqual(len(feed["jobs"]), 300)
+        self.assertEqual(feed["jobs"][0]["title"], "Job 399")
+        self.assertEqual(len({j["id"] for j in feed["jobs"]}), 300)
+        self.assertIn("generated_at", feed)
+
+    def test_year_is_not_posts(self):
+        f = build_feed([job(posts="2026", title="RBI 2026 posts"), job(2, posts="58")], datetime.now(IST))
+        self.assertEqual([j["posts"] for j in f["jobs"]], ["58", ""])
+
+
+class Push(unittest.TestCase):
+    def test_every_category_and_qualification_has_a_topic(self):
+        self.assertEqual({c["name"] for c in CATEGORIES}, set(CATEGORY_TOPIC))
+        self.assertEqual(set(QUAL_LABEL), set(QUAL_TOPIC))
+
+    def test_condition(self):
+        self.assertEqual(condition_for(job()), "'cat_bank' in topics")
+        self.assertEqual(condition_for(job(quals=["#ITI", "#Diploma"])),
+                         "'cat_bank' in topics && ('qual_iti' in topics || 'qual_diploma' in topics)")
+        for n in range(10):
+            self.assertLessEqual(condition_for(job(quals=list(QUAL_TOPIC)[:n])).count("in topics"), 5)
+
+    def test_payload(self):
+        m = message_for(enrich(job()))
+        self.assertEqual(set(m["data"]), {"job_id", "title", "kind"})
+        self.assertTrue(all(isinstance(v, str) for v in m["data"].values()))
+
+    def test_cap_is_shared_between_categories(self):
+        jobs = [job(n, c) for c in CATEGORY_TOPIC for n in range(3)]
+        got = pick(jobs, 5)
+        self.assertEqual(len(got), 5)
+        self.assertEqual({j["category"] for j in got}, set(CATEGORY_TOPIC))
+        self.assertEqual(len(pick(jobs[:2], 5)), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

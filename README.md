@@ -75,6 +75,25 @@ pip install -r requirements.txt
 DRY_RUN=1 python bot.py        # prints the posts instead of sending them
 ```
 
+## Android app feed and notifications
+
+After posting to Telegram, each run also:
+- publishes `feed.json` (newest 300 jobs) and `privacy.html` to Cloudflare Pages
+- sends up to `MAX_PUSH_PER_RUN` app notifications through Firebase
+
+Extra secrets (same place as `BOT_TOKEN`). Until they exist, these steps are skipped:
+
+| Name | Value |
+|---|---|
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → account menu (⋮) → Copy account ID |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare API token with only the *Cloudflare Pages: Edit* permission |
+| `FCM_SERVICE_ACCOUNT_JSON` | full text of the Firebase service account key file |
+
+To test them without posting anything: **Actions → Job Alerts → Run workflow**,
+tick **Test the app feed and Firebase key only**.
+
+Unit tests: `python -m unittest discover -s tests`
+
 ## Notes
 - A free private repo includes 2,000 Actions minutes a month. This bot
   uses about 30 a month.

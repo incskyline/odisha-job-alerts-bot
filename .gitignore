@@ -1,0 +1,12 @@
+# made while running
+__pycache__/
+preview/
+public/
+new_jobs.json
+
+# secrets: never commit these
+.env
+*.pem
+*service-account*.json
+*service_account*.json
+*firebase-adminsdk*.json
