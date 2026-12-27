@@ -4,6 +4,7 @@ Builds the public website folder for Cloudflare Pages:
   public/job/<id>.html  the page behind each link shared from the app
   public/privacy.html   privacy policy (from site/)
   public/_headers       caching rules (from site/)
+  public/.well-known/assetlinks.json  opens job links in the app (from site/)
 The workflow then uploads the folder with wrangler.
 """
 
@@ -56,9 +57,7 @@ def build_feed(jobs: list, now: datetime) -> dict:
 def main() -> None:
     jobs = json.loads((ROOT / "jobs.json").read_text(encoding="utf-8"))
     feed = build_feed(jobs, datetime.now(IST))
-    PUBLIC.mkdir(exist_ok=True)
-    for f in SITE.iterdir():
-        shutil.copy(f, PUBLIC / f.name)
+    shutil.copytree(SITE, PUBLIC, dirs_exist_ok=True)
     (PUBLIC / "feed.json").write_text(
         json.dumps(feed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"feed.json: {len(feed['jobs'])} jobs, {write_pages(feed['jobs'], PUBLIC)} pages")
