@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.odishajobalerts.kddevz",
+      "sha256_cert_fingerprints": [
+        "A9:DF:C6:A4:85:B0:21:3F:72:45:C1:CA:B0:EE:8A:0F:C8:D0:11:EE:71:65:60:B4:CA:67:A9:72:61:F7:7A:85"
+      ]
+    }
+  }
+]
